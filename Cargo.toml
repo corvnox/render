@@ -1,0 +1,18 @@
+[package]
+name = "corvnox-render"
+description = "Software renderer for Corvnox Terminal: read-only kernel screen view to an RGB pixel surface"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/corvnox/render"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[dependencies]
+corvnox-kernel = { git = "https://github.com/corvnox/kernel", package = "corvnox-kernel" }
+corvnox-types = { git = "https://github.com/corvnox/libs", package = "corvnox-types" }
