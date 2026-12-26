@@ -11,7 +11,12 @@ use crate::software::{decoration, origin, raster};
 use crate::style;
 use crate::surface::Surface;
 
-pub(crate) fn paint(surface: &mut Surface, screen: &Screen, metrics: CellMetrics) {
+pub(crate) fn paint(
+    surface: &mut Surface,
+    screen: &Screen,
+    metrics: CellMetrics,
+    mut source: Option<&mut dyn font::GlyphRasterizer>,
+) {
     let size = screen.size();
     for row in 0..size.rows {
         for col in 0..size.cols {
@@ -44,16 +49,33 @@ pub(crate) fn paint(surface: &mut Surface, screen: &Screen, metrics: CellMetrics
                 continue;
             };
             let text = screen.text_at(CellPos::new(row, col)).unwrap_or("");
-            let glyph = font::glyph_for(text);
-            raster::draw_glyph(
-                surface,
-                (x, y),
-                draw_width,
-                metrics.cell_height(),
-                glyph,
-                cell_style.fg,
-                cell_style.bold,
-            );
+            let custom_drawn = source
+                .as_deref_mut()
+                .and_then(|font| {
+                    font.rasterize(text, draw_width, metrics.cell_height(), cell_style.bold)
+                })
+                .is_some_and(|coverage| {
+                    raster::draw_mask(
+                        surface,
+                        (x, y),
+                        draw_width,
+                        metrics.cell_height(),
+                        coverage,
+                        cell_style.fg,
+                    )
+                });
+
+            if !custom_drawn {
+                raster::draw_glyph(
+                    surface,
+                    (x, y),
+                    draw_width,
+                    metrics.cell_height(),
+                    font::glyph_for(text),
+                    cell_style.fg,
+                    cell_style.bold,
+                );
+            }
             decoration::draw(
                 surface,
                 x,

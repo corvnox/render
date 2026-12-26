@@ -7,3 +7,7 @@ mod fallback;
 mod glyph;
 
 pub(crate) use glyph::{Glyph, glyph_for};
+
+mod source;
+
+pub use source::GlyphRasterizer;

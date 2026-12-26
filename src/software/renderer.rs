@@ -5,6 +5,7 @@
 use corvnox_kernel::{Modes, Screen, Terminal};
 
 use crate::error::RenderError;
+use crate::font::GlyphRasterizer;
 use crate::metrics::CellMetrics;
 use crate::software::{background, content, cursor};
 use crate::surface::Surface;
@@ -36,7 +37,21 @@ impl SoftwareRenderer {
 
     /// Renders `terminal`'s current screen and modes into a new surface.
     pub fn render(&self, terminal: &Terminal) -> Result<Surface, RenderError> {
-        render_view(terminal.screen(), terminal.modes(), self.metrics)
+        render_view(terminal.screen(), terminal.modes(), self.metrics, None)
+    }
+
+    /// Renders a terminal with an external font rasterizer.
+    pub fn render_with_font(
+        &self,
+        terminal: &Terminal,
+        source: &mut dyn GlyphRasterizer,
+    ) -> Result<Surface, RenderError> {
+        render_view(
+            terminal.screen(),
+            terminal.modes(),
+            self.metrics,
+            Some(source),
+        )
     }
 }
 
@@ -44,11 +59,12 @@ fn render_view(
     screen: &Screen,
     modes: &Modes,
     metrics: CellMetrics,
+    source: Option<&mut dyn GlyphRasterizer>,
 ) -> Result<Surface, RenderError> {
     let (width, height) = dimensions(screen, metrics)?;
     let mut surface = Surface::new(width, height, screen.default_bg())?;
     background::paint(&mut surface, screen, metrics);
-    content::paint(&mut surface, screen, metrics);
+    content::paint(&mut surface, screen, metrics, source);
     if modes.cursor_visible() {
         cursor::paint(&mut surface, screen, modes, metrics);
     }

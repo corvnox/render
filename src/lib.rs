@@ -26,3 +26,5 @@ pub use error::RenderError;
 pub use metrics::CellMetrics;
 pub use software::SoftwareRenderer;
 pub use surface::{MAX_SURFACE_DIMENSION, MAX_SURFACE_PIXELS, PpmSink, Surface};
+
+pub use font::GlyphRasterizer;
