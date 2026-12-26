@@ -23,6 +23,9 @@ mod surface;
 
 pub use corvnox_types::Rgb8;
 pub use error::RenderError;
+pub use font::{GlyphBitmap, GlyphMetrics, GlyphSource};
 pub use metrics::CellMetrics;
+pub use software::ImageLayer;
 pub use software::SoftwareRenderer;
+pub use style::Theme;
 pub use surface::{MAX_SURFACE_DIMENSION, MAX_SURFACE_PIXELS, PpmSink, Surface};

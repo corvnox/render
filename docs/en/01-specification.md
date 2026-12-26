@@ -16,9 +16,9 @@ re-exports.
 | `src/error.rs` | `RenderError` (`TooLarge`, `InvalidMetrics`, `WriteFailed`) |
 | `src/metrics.rs` | `CellMetrics`: `cell_width`, `cell_height`, `padding`; default 8x16, padding 0 |
 | `src/surface/` | `Surface`, checked pixels, `PpmSink`, P6 PPM writer |
-| `src/font/` | 8x8 `Glyph`, 5x7 ASCII table, replacement glyph, text selection |
+| `src/font/` | 8x8 `Glyph`, 5x7 ASCII table, replacement glyph, text selection, external `GlyphSource` contract |
 | `src/style/` | Palette resolution and cell attribute mapping |
-| `src/software/` | `SoftwareRenderer`, backgrounds, content, decorations, cursor, raster |
+| `src/software/` | `SoftwareRenderer`, backgrounds, content, coverage compositing, decorations, cursor, raster |
 
 ## Public API
 
@@ -34,7 +34,13 @@ re-exports.
 - `CellMetrics`: `DEFAULT`, `new(width, height, padding)` (rejects zero cell
   width or height), getters, and `Default`.
 - `SoftwareRenderer`: `new(metrics)`, `metrics()`, `render(&Terminal) ->
-  Result<Surface, RenderError>`.
+  Result<Surface, RenderError>`, `render_themed(&Terminal, Theme)`,
+  `render_with_glyphs(&Terminal, Theme, &mut impl GlyphSource)`.
+- `GlyphMetrics`: `cell_width`, `cell_height`, `ascent`, `baseline`; `new`,
+  `with_baseline`.
+- `GlyphBitmap<'a>`: `width`, `height`, `left`, `top`, `advance`, `coverage`;
+  `new`, `is_empty`, `coverage_at`.
+- `GlyphSource`: `metrics()` and `glyph_for(cluster) -> Option<GlyphBitmap<'_>>`.
 - `RenderError`, `Rgb8` (re-export of `corvnox_types::Rgb8`).
 - Limits: `MAX_SURFACE_DIMENSION = 16384` per axis, `MAX_SURFACE_PIXELS = 64 *
   1024 * 1024` (64 Mi pixels). Checked dimension overflow and limit violations
@@ -67,6 +73,11 @@ re-exports.
    4); unknown styles behave as block. Underline and bar cursors use
    `screen.cursor_color()`; blink is ignored.
 7. Rendering reads `terminal.screen()` and `terminal.modes()` only.
+8. `render_with_glyphs` uses source cell metrics plus renderer padding, queries
+   `glyph_for` with each cell cluster, composites coverage at
+   `(cell_x + left + gx, cell_y + baseline + top + gy)` clipped to the cell
+   span, applies bold as a max-coverage one-pixel double-strike, and falls back
+   to the built-in bitmap glyph when the source returns `None`.
 
 ## Non-goals
 

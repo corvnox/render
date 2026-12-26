@@ -7,10 +7,10 @@ use corvnox_types::CellPos;
 
 use crate::metrics::CellMetrics;
 use crate::software::origin;
-use crate::style;
+use crate::style::{self, Theme};
 use crate::surface::Surface;
 
-pub(crate) fn paint(surface: &mut Surface, screen: &Screen, metrics: CellMetrics) {
+pub(crate) fn paint(surface: &mut Surface, screen: &Screen, metrics: CellMetrics, theme: Theme) {
     let size = screen.size();
     for row in 0..size.rows {
         for col in 0..size.cols {
@@ -20,7 +20,7 @@ pub(crate) fn paint(surface: &mut Surface, screen: &Screen, metrics: CellMetrics
             let Some((x, y)) = origin::cell_origin(metrics, row, col) else {
                 continue;
             };
-            let cell_style = style::resolve(screen, cell.attrs());
+            let cell_style = style::resolve(screen, cell.attrs(), theme);
             surface.fill_rect(
                 x,
                 y,

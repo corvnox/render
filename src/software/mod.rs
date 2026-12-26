@@ -4,10 +4,13 @@
 
 mod background;
 mod content;
+mod coverage;
 mod cursor;
 mod decoration;
+mod images;
 mod origin;
 mod raster;
 mod renderer;
 
+pub use images::ImageLayer;
 pub use renderer::SoftwareRenderer;

@@ -7,9 +7,16 @@ use corvnox_types::Rgb8;
 
 use crate::metrics::CellMetrics;
 use crate::software::origin;
+use crate::style::Theme;
 use crate::surface::Surface;
 
-pub(crate) fn paint(surface: &mut Surface, screen: &Screen, modes: &Modes, metrics: CellMetrics) {
+pub(crate) fn paint(
+    surface: &mut Surface,
+    screen: &Screen,
+    modes: &Modes,
+    metrics: CellMetrics,
+    theme: Theme,
+) {
     let position = screen.cursor();
     let size = screen.size();
     if position.row >= size.rows || position.col >= size.cols {
@@ -24,11 +31,23 @@ pub(crate) fn paint(surface: &mut Surface, screen: &Screen, modes: &Modes, metri
         3 | 4 => {
             let line_height = if height > 1 { 2 } else { 1 };
             let top = y.saturating_add(height.saturating_sub(line_height));
-            surface.fill_rect(x, top, width, line_height, screen.cursor_color());
+            surface.fill_rect(
+                x,
+                top,
+                width,
+                line_height,
+                theme.cursor_or(screen.cursor_color()),
+            );
         }
         5 | 6 => {
             let bar_width = if width >= 4 { 2 } else { 1 };
-            surface.fill_rect(x, y, bar_width, height, screen.cursor_color());
+            surface.fill_rect(
+                x,
+                y,
+                bar_width,
+                height,
+                theme.cursor_or(screen.cursor_color()),
+            );
         }
         _ => invert_rect(surface, x, y, width, height),
     }
