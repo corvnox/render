@@ -11,16 +11,24 @@ use crate::software::{decoration, origin, raster};
 use crate::style;
 use crate::surface::Surface;
 
-pub(crate) fn paint(
+pub(crate) fn paint<const HISTORY: bool>(
     surface: &mut Surface,
     screen: &Screen,
     metrics: CellMetrics,
     mut source: Option<&mut dyn font::GlyphRasterizer>,
+    offset: usize,
 ) {
     let size = screen.size();
     for row in 0..size.rows {
         for col in 0..size.cols {
-            let Some(cell) = screen.cell(CellPos::new(row, col)) else {
+            let pos = CellPos::new(row, col);
+            let cell = if HISTORY {
+                screen.viewport_cell(offset, pos)
+            } else {
+                screen.cell(pos)
+            };
+
+            let Some(cell) = cell else {
                 continue;
             };
             if cell.width() == CellWidth::Continuation || cell.is_blank() {
@@ -48,7 +56,12 @@ pub(crate) fn paint(
             let Some(draw_width) = cells.checked_mul(metrics.cell_width()) else {
                 continue;
             };
-            let text = screen.text_at(CellPos::new(row, col)).unwrap_or("");
+            let text = if HISTORY {
+                screen.viewport_text_at(offset, pos)
+            } else {
+                screen.text_at(pos)
+            };
+            let text = text.unwrap_or("");
             let custom_drawn = source
                 .as_deref_mut()
                 .and_then(|font| {

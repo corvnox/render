@@ -37,7 +37,7 @@ impl SoftwareRenderer {
 
     /// Renders `terminal`'s current screen and modes into a new surface.
     pub fn render(&self, terminal: &Terminal) -> Result<Surface, RenderError> {
-        render_view(terminal.screen(), terminal.modes(), self.metrics, None)
+        render_view::<false>(terminal.screen(), terminal.modes(), self.metrics, None, 0)
     }
 
     /// Renders a terminal with an external font rasterizer.
@@ -46,26 +46,70 @@ impl SoftwareRenderer {
         terminal: &Terminal,
         source: &mut dyn GlyphRasterizer,
     ) -> Result<Surface, RenderError> {
-        render_view(
+        render_view::<false>(
             terminal.screen(),
             terminal.modes(),
             self.metrics,
             Some(source),
+            0,
+        )
+    }
+    /// Renders a viewport over the terminal's stored history.
+    pub fn render_viewport(
+        &self,
+        terminal: &Terminal,
+        offset: usize,
+    ) -> Result<Surface, RenderError> {
+        let offset = terminal.screen().clamp_viewport_offset(offset);
+
+        if offset == 0 {
+            return self.render(terminal);
+        }
+
+        render_view::<true>(
+            terminal.screen(),
+            terminal.modes(),
+            self.metrics,
+            None,
+            offset,
+        )
+    }
+
+    /// Renders a history viewport with an external font rasterizer.
+    pub fn render_viewport_with_font(
+        &self,
+        terminal: &Terminal,
+        offset: usize,
+        source: &mut dyn GlyphRasterizer,
+    ) -> Result<Surface, RenderError> {
+        let offset = terminal.screen().clamp_viewport_offset(offset);
+
+        if offset == 0 {
+            return self.render_with_font(terminal, source);
+        }
+
+        render_view::<true>(
+            terminal.screen(),
+            terminal.modes(),
+            self.metrics,
+            Some(source),
+            offset,
         )
     }
 }
 
-fn render_view(
+fn render_view<const HISTORY: bool>(
     screen: &Screen,
     modes: &Modes,
     metrics: CellMetrics,
     source: Option<&mut dyn GlyphRasterizer>,
+    offset: usize,
 ) -> Result<Surface, RenderError> {
     let (width, height) = dimensions(screen, metrics)?;
     let mut surface = Surface::new(width, height, screen.default_bg())?;
-    background::paint(&mut surface, screen, metrics);
-    content::paint(&mut surface, screen, metrics, source);
-    if modes.cursor_visible() {
+    background::paint::<HISTORY>(&mut surface, screen, metrics, offset);
+    content::paint::<HISTORY>(&mut surface, screen, metrics, source, offset);
+    if !HISTORY && modes.cursor_visible() {
         cursor::paint(&mut surface, screen, modes, metrics);
     }
     Ok(surface)

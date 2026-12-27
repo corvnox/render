@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "corvnox-kernel"
 version = "0.1.0"
-source = "git+https://github.com/corvnox/kernel#50fd2ae6052d1aa62d34646e602f6ea989301009"
+source = "git+https://github.com/lnn882700-code/kernel?rev=efbc9f08984e409caec9662a0d1e63eb3a3ae880#efbc9f08984e409caec9662a0d1e63eb3a3ae880"
 dependencies = [
  "corvnox-text",
  "corvnox-types",
@@ -23,7 +23,7 @@ dependencies = [
 [[package]]
 name = "corvnox-text"
 version = "0.1.0"
-source = "git+https://github.com/corvnox/libs#175f3abf5d4fec3f08c65cdd5e8b1af67883f1ee"
+source = "git+https://github.com/corvnox/libs#cc8b9df3810fe3e56bcb45f031f82269288ddf21"
 dependencies = [
  "corvnox-types",
 ]
@@ -31,12 +31,12 @@ dependencies = [
 [[package]]
 name = "corvnox-types"
 version = "0.1.0"
-source = "git+https://github.com/corvnox/libs#175f3abf5d4fec3f08c65cdd5e8b1af67883f1ee"
+source = "git+https://github.com/corvnox/libs#cc8b9df3810fe3e56bcb45f031f82269288ddf21"
 
 [[package]]
 name = "corvnox-vt"
 version = "0.1.0"
-source = "git+https://github.com/corvnox/libs#175f3abf5d4fec3f08c65cdd5e8b1af67883f1ee"
+source = "git+https://github.com/corvnox/libs#cc8b9df3810fe3e56bcb45f031f82269288ddf21"
 dependencies = [
  "corvnox-text",
 ]

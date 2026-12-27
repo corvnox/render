@@ -10,11 +10,23 @@ use crate::software::origin;
 use crate::style;
 use crate::surface::Surface;
 
-pub(crate) fn paint(surface: &mut Surface, screen: &Screen, metrics: CellMetrics) {
+pub(crate) fn paint<const HISTORY: bool>(
+    surface: &mut Surface,
+    screen: &Screen,
+    metrics: CellMetrics,
+    offset: usize,
+) {
     let size = screen.size();
     for row in 0..size.rows {
         for col in 0..size.cols {
-            let Some(cell) = screen.cell(CellPos::new(row, col)) else {
+            let pos = CellPos::new(row, col);
+            let cell = if HISTORY {
+                screen.viewport_cell(offset, pos)
+            } else {
+                screen.cell(pos)
+            };
+
+            let Some(cell) = cell else {
                 continue;
             };
             let Some((x, y)) = origin::cell_origin(metrics, row, col) else {

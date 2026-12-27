@@ -16,3 +16,6 @@ all = { level = "warn", priority = -1 }
 [dependencies]
 corvnox-kernel = { git = "https://github.com/corvnox/kernel", package = "corvnox-kernel" }
 corvnox-types = { git = "https://github.com/corvnox/libs", package = "corvnox-types" }
+
+[patch."https://github.com/corvnox/kernel"]
+corvnox-kernel = { git = "https://github.com/lnn882700-code/kernel", rev = "efbc9f08984e409caec9662a0d1e63eb3a3ae880" }
