@@ -103,6 +103,22 @@ impl Surface {
         }
     }
 
+    pub(crate) fn row_span_mut(&mut self, x: u32, y: u32, width: u32) -> Option<&mut [Rgb8]> {
+        if x >= self.width || y >= self.height {
+            return None;
+        }
+
+        let count = width.min(self.width - x);
+        let stride = usize::try_from(self.width).ok()?;
+        let start = usize::try_from(y)
+            .ok()?
+            .checked_mul(stride)?
+            .checked_add(usize::try_from(x).ok()?)?;
+        let end = start.checked_add(usize::try_from(count).ok()?)?;
+
+        self.pixels.get_mut(start..end)
+    }
+
     fn index(&self, x: u32, y: u32) -> Option<usize> {
         if x >= self.width || y >= self.height {
             return None;

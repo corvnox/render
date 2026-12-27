@@ -57,25 +57,33 @@ pub(crate) fn draw_mask(
         return false;
     }
 
-    for (index, &alpha) in coverage.iter().enumerate() {
-        if alpha == 0 {
-            continue;
-        }
+    let Ok(stride) = usize::try_from(width) else {
+        return false;
+    };
 
-        let Ok(index) = u32::try_from(index) else {
+    for (row, source) in coverage.chunks_exact(stride).enumerate() {
+        let Ok(row) = u32::try_from(row) else {
             return false;
         };
 
-        let x = origin.0.saturating_add(index % width);
-        let y = origin.1.saturating_add(index / width);
+        let y = origin.1.saturating_add(row);
 
-        if let Some(background) = surface.pixel(x, y) {
-            let color = Rgb8::new(
-                mix(background.r, foreground.r, alpha),
-                mix(background.g, foreground.g, alpha),
-                mix(background.b, foreground.b, alpha),
-            );
-            let _ = surface.set_pixel(x, y, color);
+        let Some(destination) = surface.row_span_mut(origin.0, y, width) else {
+            continue;
+        };
+
+        for (&alpha, pixel) in source.iter().zip(destination) {
+            match alpha {
+                0 => {}
+                255 => *pixel = foreground,
+                _ => {
+                    *pixel = Rgb8::new(
+                        mix(pixel.r, foreground.r, alpha),
+                        mix(pixel.g, foreground.g, alpha),
+                        mix(pixel.b, foreground.b, alpha),
+                    );
+                }
+            }
         }
     }
 
@@ -108,5 +116,33 @@ mod mask_tests {
 
         assert_eq!(surface.pixel(0, 0), Some(Rgb8::new(0, 0, 0)));
         assert_eq!(surface.pixel(1, 0), Some(Rgb8::new(100, 50, 25)));
+    }
+}
+
+#[cfg(test)]
+mod mask_span_tests {
+    use super::*;
+
+    #[test]
+    fn mask_clips_rows_and_preserves_alpha() {
+        let bg = Rgb8::new(20, 40, 60);
+        let fg = Rgb8::new(200, 100, 50);
+        let mut surface = Surface::new(3, 2, bg).unwrap();
+
+        assert!(draw_mask(
+            &mut surface,
+            (1, 0),
+            3,
+            3,
+            &[0, 255, 255, 128, 0, 255, 255, 255, 255],
+            fg,
+        ));
+
+        assert_eq!(surface.pixel(0, 0), Some(bg));
+        assert_eq!(surface.pixel(1, 0), Some(bg));
+        assert_eq!(surface.pixel(2, 0), Some(fg));
+        assert_eq!(surface.pixel(0, 1), Some(bg));
+        assert_eq!(surface.pixel(1, 1), Some(Rgb8::new(110, 70, 55)));
+        assert_eq!(surface.pixel(2, 1), Some(bg));
     }
 }
