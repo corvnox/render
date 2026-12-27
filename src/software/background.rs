@@ -21,6 +21,10 @@ pub(crate) fn paint(surface: &mut Surface, screen: &Screen, metrics: CellMetrics
                 continue;
             };
             let cell_style = style::resolve(screen, cell.attrs());
+            if cell_style.bg == screen.default_bg() {
+                continue;
+            }
+
             surface.fill_rect(
                 x,
                 y,
