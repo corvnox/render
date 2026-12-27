@@ -2,10 +2,10 @@
 
 ## Responsabilidades
 
-Convertir una vista de pantalla del kernel de solo lectura en una superficie RGB
-renderizada por software. El crate es `#![no_std]`, usa `alloc`, prohíbe `unsafe`
-y no realiza ventanas, GPU, sistema operativo, sistema de archivos,
-descubrimiento de fuentes ni mutación del estado del terminal.
+Convertir una vista de cuadro de solo lectura en una superficie RGB renderizada
+por software. El crate es `#![no_std]`, usa `alloc`, prohíbe `unsafe` y no
+realiza ventanas, GPU, sistema operativo, sistema de archivos, descubrimiento de
+fuentes ni mutación del estado del terminal.
 
 ## Diseño de módulos (RFMT)
 
@@ -16,64 +16,78 @@ curan reexportaciones.
 |---|---|
 | `src/error.rs` | `RenderError` (`TooLarge`, `InvalidMetrics`, `WriteFailed`) |
 | `src/metrics.rs` | `CellMetrics`: `cell_width`, `cell_height`, `padding`; por defecto 8x16, padding 0 |
+| `src/frame/` | `FrameView`, `CellView`, `CellExtent`, `CursorView`; adaptador `kernel.rs` |
+| `src/renderer.rs` | Trait `Renderer` neutral del backend y seguro para objetos |
 | `src/surface/` | `Surface`, píxeles verificados, `PpmSink`, escritor PPM P6 |
-| `src/font/` | `Glyph` 8x8, tabla ASCII 5x7, glifo de reemplazo, selección de texto |
-| `src/style/` | Resolución de paleta y mapeo de atributos de celda |
-| `src/software/` | `SoftwareRenderer`, fondos, contenido, decoraciones, cursor, raster |
+| `src/font/` | `Glyph` 8x8, tabla ASCII 5x7, glifo de reemplazo, selección, contrato `GlyphSource` |
+| `src/style/` | Resolución de paleta y atributos sobre `FrameView` |
+| `src/software/` | `SoftwareRenderer`, pipeline, fondos, contenido, cobertura, decoraciones, cursor, raster, imágenes, métodos de terminal en `kernel.rs` |
+
+## Contratos y características
+
+- `FrameView`: `cols()`, `rows()`, `cell(row, col) -> Option<CellView<'_>>`,
+  `default_fg()`, `default_bg()`, `palette_color(index)`, `cursor() ->
+  CursorView`. Seguro para objetos y de solo lectura; no menciona tipos del kernel.
+- `CellView<'a>`: `attrs() -> Attrs`, `extent() -> CellExtent` (`Narrow`, `Wide`,
+  `Continuation`), `is_wide()`, `is_continuation()`, `is_blank()`, `text() ->
+  Option<&'a str>`; constructores `new(attrs, extent, text)`, `blank(attrs)`,
+  `continuation(attrs)`.
+- `CursorView`: `position: CellPos`, `style: u8`, `color: Rgb8`, `visible: bool`.
+- `Renderer`: trait seguro para objetos con `render_frame(&dyn FrameView, Theme,
+  &[ImageLayer])` y `render_frame_with_glyphs(&dyn FrameView, Theme, &mut dyn
+  GlyphSource, &[ImageLayer])`, ambos devuelven `Result<Surface, RenderError>`.
+  `SoftwareRenderer` lo implementa.
+- La característica `kernel` (por defecto) añade `corvnox-kernel`, `KernelView<'a>`
+  sobre `Screen` + `Modes`, `impl FrameView for Terminal`, y los métodos de
+  terminal `render`, `render_themed`, `render_themed_with_images`,
+  `render_with_glyphs`, `render_with_glyphs_and_images`. Sin `kernel` solo se
+  requiere `corvnox-types`.
 
 ## API pública
 
-- `Surface`: `new(width, height, fill) -> Result<Surface, RenderError>`;
+- `Surface`: `new(width, height, fill) -> Result<Surface, RenderError>`,
   `width()`, `height()`, `pixels()`, `as_slice()`, `pixel(x, y) ->
   Option<Rgb8>`, `set_pixel(x, y, color) -> bool`, `write_ppm(&mut impl
   PpmSink) -> Result<(), RenderError>`, `to_ppm() -> Result<Vec<u8>,
-  RenderError>`. Los píxeles son un `Vec<Rgb8>` privado en orden de filas con
-  `len == width * height`.
-- `PpmSink`: `write_all(&mut self, bytes) -> Result<(), RenderError>`,
-  implementado para `Vec<u8>`. La cabecera binaria es
-  `P6\n{width} {height}\n255\n` seguida de bytes RGB en orden de filas.
-- `CellMetrics`: `DEFAULT`, `new(width, height, padding)` (rechaza ancho o alto
-  de celda cero), getters y `Default`.
-- `SoftwareRenderer`: `new(metrics)`, `metrics()`, `render(&Terminal) ->
-  Result<Surface, RenderError>`.
-- `RenderError`, `Rgb8` (reexportación de `corvnox_types::Rgb8`).
-- Límites: `MAX_SURFACE_DIMENSION = 16384` por eje, `MAX_SURFACE_PIXELS = 64 *
-  1024 * 1024` (64 Mi píxeles). El desbordamiento de dimensiones verificadas y
-  las violaciones de límite devuelven `RenderError::TooLarge`.
+  RenderError>`. Los píxeles son un `Vec<Rgb8>` privado en orden de filas.
+- `PpmSink`: `write_all(&mut self, bytes) -> Result<(), RenderError>`, implementado
+  para `Vec<u8>`. Cabecera binaria `P6\n{width} {height}\n255\n` y filas RGB.
+- `CellMetrics`: `DEFAULT`, `new(width, height, padding)` (rechaza ancho o alto de
+  celda cero), getters y `Default`.
+- `SoftwareRenderer`: `new(metrics)`, `metrics()`; métodos de vista `render_view`,
+  `render_view_themed`, `render_frame`, `render_frame_with_glyphs`; métodos de
+  terminal bajo `kernel` listados arriba.
+- `Theme`: sobrescrituras opcionales `background`, `foreground`, `cursor` con
+  retornos `*_or`. `GlyphMetrics`, `GlyphBitmap<'a>`, `GlyphSource` mantienen su
+  contrato. `ImageLayer`: rectángulo destino RGBA8 con alfa directo.
+- Reexportaciones: `AttrFlags`, `Attrs`, `CellPos`, `ColorSpec`, `Rgb8`,
+  `UnderlineStyle`. Límites: 16384 px por eje, 64 Mi píxeles totales; el
+  desbordamiento o violación devuelve `RenderError::TooLarge`.
 
 ## Reglas de renderizado
 
-1. Las dimensiones son `2 * padding + cols * cell_width` por `2 * padding + rows
-   * cell_height`, calculadas con aritmética verificada.
-2. La superficie se llena inicialmente con `screen.default_bg()`.
-3. Pasada de fondo: cada celda, incluidas las continuaciones anchas, llena su
-   rectángulo con el fondo resuelto. `ColorSpec::Default` usa
-   `default_fg`/`default_bg`; `Indexed(n)` usa `screen.palette_color(n)`; `Rgb`
-   es literal.
-4. Pasada de contenido: se omiten celdas de continuación y vacías. Para el resto,
-   `screen.text_at(pos)` selecciona un glifo. Un escalar ASCII imprimible aislado
-   (`0x20..=0x7E`) usa el glifo 5x7 incorporado, escalado por vecino más cercano;
-   cualquier otro clúster (combinantes, CJK, emoji, controles, texto vacío) usa
-   el glifo de caja de reemplazo. Las celdas anchas dibujan en dos celdas,
-   recortadas a las columnas restantes.
-5. Atributos: `REVERSE` intercambia fg/bg resueltos; `DIM` promedia fg hacia bg
-   por canal; negrita dibuja doble trazo de un píxel a la derecha; `HIDDEN` omite
-   glifo y decoraciones; `STRIKETHROUGH` y `OVERLINE` dibujan filas de un píxel;
-   el subrayado se dibuja cerca del borde inferior en `underline_color` (o fg
-   efectivo): simple sólido, doble dos filas, ondulado en zigzag, punteado
-   alternando píxeles, discontinuo dos activos/dos apagados. `ITALIC` y `BLINK`
-   se ignoran (vertical, estático).
-6. Superposición de cursor (cuando `modes.cursor_visible()`): celda en
-   `screen.cursor()`. Estilos 0/1/2 invierten cada píxel de la celda; 3/4 dibujan
-   subrayado inferior (2 px, o 1 px si altura 1); 5/6 dibujan barra izquierda (2
-   px, o 1 px si ancho de celda < 4); estilos desconocidos se comportan como
-   bloque. Los cursores de subrayado y barra usan `screen.cursor_color()`; el
+1. Las dimensiones son `2 * padding + cols * cell_width` por `2 * padding + rows *
+   cell_height` desde `FrameView::cols/rows`, con aritmética verificada.
+2. La superficie se llena inicialmente con `theme.background_or(view.default_bg())`.
+3. Pasada de fondo: cada celda, incluidas continuaciones, llena su rectángulo con
+   el fondo resuelto. `ColorSpec::Default` usa `default_fg`/`default_bg` de la
+   vista; `Indexed(n)` usa `view.palette_color(n)`; `Rgb` es literal.
+4. Pasada de contenido: se omiten continuaciones y celdas vacías. El resto usa
+   `CellView::text()`; ASCII imprimible aislado (`0x20..=0x7E`) usa el glifo 5x7
+   incorporado; otros clústeres usan la caja de reemplazo. Las celdas anchas
+   dibujan en dos celdas, recortadas a las columnas restantes.
+5. Atributos: `REVERSE`, `DIM`, doble trazo en negrita, `HIDDEN`, `STRIKETHROUGH`,
+   `OVERLINE`, estilos de subrayado (simple, doble, ondulado, punteado,
+   discontinuo). `ITALIC` y `BLINK` se ignoran.
+6. Cursor (cuando `CursorView::visible`): celda en `position`. Estilos 0/1/2
+   invierten; 3/4 dibujan subrayado inferior; 5/6 dibujan barra izquierda;
+   desconocidos actúan como bloque. Color: `theme.cursor_or(cursor.color)`; el
    parpadeo se ignora.
-7. El renderizado lee solo `terminal.screen()` y `terminal.modes()`.
+7. Las capas de imagen se componen en orden tras los fondos y antes de glifos,
+   decoraciones y cursor. El renderizado lee solo la vista de cuadro.
 
 ## No-objetivos
 
 Sin ventanas ni presentación, backend GPU/wgpu, archivos o descubrimiento de
-fuentes, shaping, glifos con conciencia de grafemas, síntesis de itálica o
-subrayado, parpadeo, cursor animado, redibujado parcial por damage, selección ni
-capas de imágenes.
+fuentes, shaping, glifos con conciencia de grafemas, síntesis de itálica,
+parpadeo, cursor animado, redibujado parcial por damage ni selección.

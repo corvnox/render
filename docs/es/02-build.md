@@ -9,17 +9,32 @@
   `src/lib.rs` además tiene `#![no_std]`, `#![forbid(unsafe_code)]` y
   `#![warn(missing_docs)]`.
 - Sin paquetes de crates.io. Dependencias git:
-  `corvnox-kernel = { git = "https://github.com/corvnox/kernel" }` y
-  `corvnox-types = { git = "https://github.com/corvnox/libs" }`.
+  `corvnox-types = { git = "https://github.com/corvnox/libs", package =
+  "corvnox-types" }` (siempre) y `corvnox-kernel = { git =
+  "https://github.com/corvnox/kernel", package = "corvnox-kernel" }` (opcional,
+  tras la característica `kernel` por defecto).
 - `Cargo.lock` se versiona en la raíz del repositorio y fija las revisiones git.
+
+## Características
+
+- `default = ["kernel"]`; `kernel = ["dep:corvnox-kernel"]`.
+- Con `kernel`: adaptadores del kernel (`KernelView`, `FrameView` para `Terminal`),
+  métodos de renderizado de terminal y el ejemplo `bench_glyphs`
+  (`required-features = ["kernel"]`).
+- Con `--no-default-features`: solo se compila `corvnox-types`; siguen disponibles
+  el contrato `FrameView`, el trait `Renderer`, los métodos de vista de
+  `SoftwareRenderer` y las pruebas de vista falsa.
 
 ## Estructura
 
-- `src/` sigue RFMT: carpetas de responsabilidad `surface/`, `font/`, `style/`,
-  `software/`; los `mod.rs` son solo cableado; los archivos fuente quedan por
-  debajo de 200 líneas.
-- `tests/` contiene cinco archivos de integración: `surface_and_ppm.rs`,
-  `render_contract.rs`, `render_text.rs`, `render_wide.rs`, `render_cursor.rs`.
+- `src/` sigue RFMT: carpetas de responsabilidad `frame/`, `surface/`, `font/`,
+  `style/`, `software/` más `renderer.rs`; los `mod.rs` son solo cableado; los
+  archivos fuente quedan por debajo de 200 líneas.
+- `tests/` contiene archivos de integración: `surface_and_ppm.rs`,
+  `frame_view.rs` y suites condicionadas al kernel (`images.rs`,
+  `render_contract.rs`, `render_cursor.rs`, `render_glyph_contract.rs`,
+  `render_glyphs.rs`, `render_text.rs`, `render_wide.rs`) marcadas con
+  `#![cfg(feature = "kernel")]`.
 - `docs/` contiene documentación bilingüe EN/ES más `docs/README.md`.
 
 ## Comandos
@@ -27,34 +42,38 @@
 Desde la raíz del repositorio:
 
 ```sh
-cargo build
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo check --no-default-features
+cargo test --no-default-features
 ```
 
 ## CI
 
 `.github/workflows/ci.yml` corre en pushes a `main` y pull requests con permiso
 `contents: read` sobre `ubuntu-latest`. Instala Rust 1.100.0 con `rustfmt` y
-`clippy`, y ejecuta el chequeo de formato, clippy con `-D warnings` y
-`cargo test --workspace`. Las acciones de checkout y toolchain están fijadas por
-SHA, espejo del workflow de `libs/`.
+`clippy`, y ejecuta el chequeo de formato, clippy con `-D warnings`, las pruebas
+por defecto y el chequeo y las pruebas con `--no-default-features`. Las acciones
+de checkout y toolchain están fijadas por SHA, espejo del workflow de `libs/`.
 
 `deny.toml` es espejo de `libs/deny.toml`: permite solo `GPL-3.0-or-later`, ignora
 crates privados del workspace, niega versiones duplicadas y avisos yanked.
 
 ## Pruebas
 
-Las pruebas de integración importan mediante `corvnox_render` (más
-`corvnox_kernel` y `corvnox_types` para preparar el estado). Cubren límites de
-superficie, cabecera/bytes PPM y errores del sink, validación de métricas,
-dimensiones y resize, la guarda de tamaño excesivo, inmutabilidad del terminal,
-fondo vacío y OSC 11, píxeles de glifos ASCII con hash de snapshot fijo, colores
-SGR/OSC, reverse/hidden/dim/bold/underline/strike, fallback CJK ancho y fondos de
-continuación, glifos de reemplazo no ASCII, y visibilidad, posición y estilos de
-cursor. Las pruebas usan entrada determinista y no usan reloj, sistema de archivos
-ni red.
+Las pruebas de integración importan mediante `corvnox_render` (más `corvnox_kernel`
+y `corvnox_types` solo en las suites condicionadas al kernel). Cubren límites de
+superficie, cabecera/bytes PPM y errores del sink, validación de métricas, el
+contrato `FrameView` falso sin kernel (fondos, paleta, celdas anchas/continuación/
+vacías, atributos ocultos, visibilidad/estilo/color del cursor, tema y capas de
+imagen, seguridad para objetos de `Renderer`, guarda de tamaño excesivo),
+dimensiones y resize, inmutabilidad del terminal, fondo vacío y OSC 11, píxeles de
+glifos ASCII con hash de snapshot fijo, colores SGR/OSC, reverse/hidden/dim/bold/
+underline/strike, fallback CJK ancho y fondos de continuación, glifos de
+reemplazo no ASCII, fuentes de glifos, capas de imagen y visibilidad, posición y
+estilos de cursor. Las pruebas usan entrada determinista y no usan reloj, sistema
+de archivos ni red.
 
 ## Cabeceras de licencia
 

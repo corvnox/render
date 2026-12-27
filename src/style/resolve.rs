@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Resolves `ColorSpec` values against the screen palette and attributes.
+//! Resolves `ColorSpec` values against the frame view palette and attributes.
 
-use corvnox_kernel::Screen;
 use corvnox_types::{AttrFlags, Attrs, ColorSpec, Rgb8, UnderlineStyle};
 
+use crate::frame::FrameView;
 use crate::style::Theme;
 
 /// Resolved colors and simple display flags for one cell.
@@ -20,19 +20,19 @@ pub(crate) struct CellStyle {
     pub(crate) overline: bool,
 }
 
-pub(crate) fn resolve_color(screen: &Screen, spec: ColorSpec, default: Rgb8) -> Rgb8 {
+fn resolve_color<V: FrameView + ?Sized>(view: &V, spec: ColorSpec, default: Rgb8) -> Rgb8 {
     match spec {
         ColorSpec::Default => default,
-        ColorSpec::Indexed(index) => screen.palette_color(index),
+        ColorSpec::Indexed(index) => view.palette_color(index),
         ColorSpec::Rgb(rgb) => rgb,
     }
 }
 
-pub(crate) fn resolve(screen: &Screen, attrs: Attrs, theme: Theme) -> CellStyle {
-    let fg_default = theme.foreground_or(screen.default_fg());
-    let bg_default = theme.background_or(screen.default_bg());
-    let mut fg = resolve_color(screen, attrs.fg, fg_default);
-    let mut bg = resolve_color(screen, attrs.bg, bg_default);
+pub(crate) fn resolve<V: FrameView + ?Sized>(view: &V, attrs: Attrs, theme: Theme) -> CellStyle {
+    let fg_default = theme.foreground_or(view.default_fg());
+    let bg_default = theme.background_or(view.default_bg());
+    let mut fg = resolve_color(view, attrs.fg, fg_default);
+    let mut bg = resolve_color(view, attrs.bg, bg_default);
     if attrs.flags.contains(AttrFlags::REVERSE) {
         core::mem::swap(&mut fg, &mut bg);
     }
@@ -40,7 +40,7 @@ pub(crate) fn resolve(screen: &Screen, attrs: Attrs, theme: Theme) -> CellStyle 
         fg = blend(fg, bg);
     }
     let underline_color = match attrs.underline_color {
-        Some(spec) => resolve_color(screen, spec, fg_default),
+        Some(spec) => resolve_color(view, spec, fg_default),
         None => fg,
     };
     CellStyle {

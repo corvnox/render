@@ -2,20 +2,23 @@
 
 //! Second rendering pass: glyphs and text decorations on top of backgrounds.
 
-use corvnox_kernel::{CellWidth, Screen};
-use corvnox_types::CellPos;
-
 use crate::font::{self, GlyphMetrics, GlyphSource};
+use crate::frame::{CellExtent, FrameView};
 use crate::metrics::CellMetrics;
 use crate::software::{coverage, decoration, raster};
 use crate::style::{self, CellStyle, Theme};
 use crate::surface::Surface;
 
 /// Draws the built-in bitmap glyph for every visible cell.
-pub(crate) fn paint(surface: &mut Surface, screen: &Screen, metrics: CellMetrics, theme: Theme) {
+pub(crate) fn paint<V: FrameView + ?Sized>(
+    surface: &mut Surface,
+    view: &V,
+    metrics: CellMetrics,
+    theme: Theme,
+) {
     for_each_cell(
         surface,
-        screen,
+        view,
         metrics,
         theme,
         |surface, text, origin, span, style| {
@@ -27,17 +30,17 @@ pub(crate) fn paint(surface: &mut Surface, screen: &Screen, metrics: CellMetrics
 
 /// Draws glyphs supplied by `source`, falling back to the built-in bitmap
 /// glyph for clusters the source declines to draw.
-pub(crate) fn paint_with_source(
+pub(crate) fn paint_with_source<V: FrameView + ?Sized, G: GlyphSource + ?Sized>(
     surface: &mut Surface,
-    screen: &Screen,
+    view: &V,
     metrics: CellMetrics,
     theme: Theme,
     glyph_metrics: GlyphMetrics,
-    source: &mut (impl GlyphSource + ?Sized),
+    source: &mut G,
 ) {
     for_each_cell(
         surface,
-        screen,
+        view,
         metrics,
         theme,
         |surface, text, origin, span, style| match source.glyph_for(text) {
@@ -60,18 +63,17 @@ pub(crate) fn paint_with_source(
     );
 }
 
-fn for_each_cell(
+fn for_each_cell<V: FrameView + ?Sized>(
     surface: &mut Surface,
-    screen: &Screen,
+    view: &V,
     metrics: CellMetrics,
     theme: Theme,
     mut draw: impl FnMut(&mut Surface, &str, (u32, u32), (u32, u32), &CellStyle),
 ) {
-    let size = screen.size();
     let cell_width = metrics.cell_width();
     let cell_height = metrics.cell_height();
     let padding = metrics.padding();
-    for row in 0..size.rows {
+    for row in 0..view.rows() {
         let Some(row_y) = u32::try_from(row)
             .ok()
             .and_then(|row| row.checked_mul(cell_height))
@@ -79,15 +81,15 @@ fn for_each_cell(
         else {
             continue;
         };
-        for col in 0..size.cols {
-            let Some(cell) = screen.cell(CellPos::new(row, col)) else {
+        for col in 0..view.cols() {
+            let Some(cell) = view.cell(row, col) else {
                 continue;
             };
-            let cell_span = cell.width();
-            if cell_span == CellWidth::Continuation || cell.is_blank() {
+            let extent = cell.extent();
+            if extent == CellExtent::Continuation || cell.is_blank() {
                 continue;
             }
-            let style = style::resolve(screen, cell.attrs(), theme);
+            let style = style::resolve(view, cell.attrs(), theme);
             if style.hidden {
                 continue;
             }
@@ -98,8 +100,8 @@ fn for_each_cell(
             else {
                 continue;
             };
-            let desired = if cell_span == CellWidth::Wide { 2 } else { 1 };
-            let available = size.cols.saturating_sub(col).min(desired);
+            let desired = if extent == CellExtent::Wide { 2 } else { 1 };
+            let available = view.cols().saturating_sub(col).min(desired);
             if available == 0 {
                 continue;
             }
@@ -109,7 +111,7 @@ fn for_each_cell(
             let Some(draw_width) = cells.checked_mul(cell_width) else {
                 continue;
             };
-            let text = screen.text_at(CellPos::new(row, col)).unwrap_or("");
+            let text = cell.text().unwrap_or("");
             draw(
                 surface,
                 text,

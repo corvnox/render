@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#![cfg(feature = "kernel")]
 
 use corvnox_kernel::{Terminal, TerminalConfig};
 use corvnox_render::{

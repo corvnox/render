@@ -1,11 +1,15 @@
 [package]
 name = "corvnox-render"
-description = "Software renderer for Corvnox Terminal: read-only kernel screen view to an RGB pixel surface"
+description = "Software renderer for Corvnox Terminal: read-only frame view to an RGB pixel surface"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/corvnox/render"
+
+[features]
+default = ["kernel"]
+kernel = ["dep:corvnox-kernel"]
 
 [lints.rust]
 unsafe_code = "forbid"
@@ -14,5 +18,10 @@ unsafe_code = "forbid"
 all = { level = "warn", priority = -1 }
 
 [dependencies]
-corvnox-kernel = { git = "https://github.com/corvnox/kernel", package = "corvnox-kernel" }
+corvnox-kernel = { git = "https://github.com/corvnox/kernel", package = "corvnox-kernel", optional = true }
 corvnox-types = { git = "https://github.com/corvnox/libs", package = "corvnox-types" }
+
+[[example]]
+name = "bench_glyphs"
+path = "examples/bench_glyphs.rs"
+required-features = ["kernel"]

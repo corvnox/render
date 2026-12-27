@@ -9,16 +9,31 @@
   `src/lib.rs` also carries `#![no_std]`, `#![forbid(unsafe_code)]`, and
   `#![warn(missing_docs)]`.
 - No crates.io packages. Git dependencies:
-  `corvnox-kernel = { git = "https://github.com/corvnox/kernel" }` and
-  `corvnox-types = { git = "https://github.com/corvnox/libs" }`.
+  `corvnox-types = { git = "https://github.com/corvnox/libs", package =
+  "corvnox-types" }` (always) and `corvnox-kernel = { git =
+  "https://github.com/corvnox/kernel", package = "corvnox-kernel" }` (optional,
+  behind the default `kernel` feature).
 - `Cargo.lock` is committed at the repository root and pins the git revisions.
+
+## Features
+
+- `default = ["kernel"]`; `kernel = ["dep:corvnox-kernel"]`.
+- With `kernel`: kernel adapters (`KernelView`, `FrameView` for `Terminal`),
+  terminal-facing render methods, and the `bench_glyphs` example
+  (`required-features = ["kernel"]`).
+- With `--no-default-features`: only `corvnox-types` is compiled; the
+  `FrameView` contract, `Renderer` trait, `SoftwareRenderer` view methods, and
+  fake-view tests remain available.
 
 ## Layout
 
-- `src/` follows RFMT: responsibility folders `surface/`, `font/`, `style/`,
-  `software/`; `mod.rs` files are wiring only; source files stay under 200 lines.
-- `tests/` holds five integration files: `surface_and_ppm.rs`,
-  `render_contract.rs`, `render_text.rs`, `render_wide.rs`, `render_cursor.rs`.
+- `src/` follows RFMT: responsibility folders `frame/`, `surface/`, `font/`,
+  `style/`, `software/` plus `renderer.rs`; `mod.rs` files are wiring only;
+  source files stay under 200 lines.
+- `tests/` holds integration files: `surface_and_ppm.rs`, `frame_view.rs`, and
+  kernel-gated suites (`images.rs`, `render_contract.rs`, `render_cursor.rs`,
+  `render_glyph_contract.rs`, `render_glyphs.rs`, `render_text.rs`,
+  `render_wide.rs`) marked `#![cfg(feature = "kernel")]`.
 - `docs/` holds bilingual EN/ES docs plus `docs/README.md`.
 
 ## Commands
@@ -26,19 +41,20 @@
 From the repository root:
 
 ```sh
-cargo build
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo check --no-default-features
+cargo test --no-default-features
 ```
 
 ## CI
 
 `.github/workflows/ci.yml` runs on pushes to `main` and pull requests with
 `contents: read` on `ubuntu-latest`. It installs Rust 1.100.0 with `rustfmt` and
-`clippy`, then runs format check, clippy `-D warnings`, and `cargo test
---workspace`. Checkout and toolchain actions are pinned to commit SHAs, mirroring
-the `libs/` workflow.
+`clippy`, then runs format check, clippy `-D warnings`, default tests, and the
+no-default-features check and tests. Checkout and toolchain actions are pinned
+to commit SHAs, mirroring the `libs/` workflow.
 
 `deny.toml` mirrors `libs/deny.toml`: allows only `GPL-3.0-or-later`, ignores
 private workspace crates, denies duplicate versions and yanked advisories.
@@ -46,13 +62,16 @@ private workspace crates, denies duplicate versions and yanked advisories.
 ## Tests
 
 Integration tests import through `corvnox_render` (plus `corvnox_kernel` and
-`corvnox_types` for setup). They cover surface bounds, PPM header/bytes and sink
-errors, metric validation, dimensions and resize, the too-large guard, terminal
-immutability, blank background and OSC 11, ASCII glyph pixels with a fixed
-snapshot hash, SGR/OSC colors, reverse/hidden/dim/bold/underline/strike, wide CJK
-fallback and continuation backgrounds, non-ASCII replacement glyphs, and cursor
-visibility, position, and styles. Tests use deterministic input and no clocks,
-filesystem, or network.
+`corvnox_types` only in kernel-gated suites). They cover surface bounds, PPM
+header/bytes and sink errors, metric validation, the fake `FrameView` contract
+without the kernel (backgrounds, palette, wide/continuation/blank cells, hidden
+attributes, cursor visibility/style/color, theme and image layers, `Renderer`
+object safety, too-large guard), dimensions and resize, terminal immutability,
+blank background and OSC 11, ASCII glyph pixels with a fixed snapshot hash,
+SGR/OSC colors, reverse/hidden/dim/bold/underline/strike, wide CJK fallback and
+continuation backgrounds, non-ASCII replacement glyphs, glyph sources, image
+overlays, and cursor visibility, position, and styles. Tests use deterministic
+input and no clocks, filesystem, or network.
 
 ## License headers
 
