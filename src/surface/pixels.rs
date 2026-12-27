@@ -94,11 +94,15 @@ impl Surface {
     }
 
     pub(crate) fn fill_rect(&mut self, x: u32, y: u32, width: u32, height: u32, color: Rgb8) {
-        for dy in 0..height {
-            let py = y.saturating_add(dy);
-            for dx in 0..width {
-                let px = x.saturating_add(dx);
-                let _ = self.set_pixel(px, py, color);
+        if width == 0 || height == 0 || x >= self.width || y >= self.height {
+            return;
+        }
+
+        let bottom = y.saturating_add(height).min(self.height);
+
+        for row in y..bottom {
+            if let Some(span) = self.row_span_mut(x, row, width) {
+                span.fill(color);
             }
         }
     }
@@ -146,4 +150,27 @@ pub(crate) fn checked_pixel_count(width: u32, height: u32) -> Result<usize, Rend
         return Err(RenderError::TooLarge);
     }
     Ok(count)
+}
+
+#[cfg(test)]
+mod rect_tests {
+    use super::*;
+
+    #[test]
+    fn fill_rect_clips_large_rectangles() {
+        let bg = Rgb8::new(0, 0, 0);
+        let fg = Rgb8::new(128, 64, 32);
+        let mut surface = Surface::new(4, 3, bg).unwrap();
+
+        surface.fill_rect(2, 1, u32::MAX, u32::MAX, fg);
+
+        assert_eq!(surface.pixel(1, 1), Some(bg));
+        assert_eq!(surface.pixel(2, 0), Some(bg));
+        assert_eq!(surface.pixel(2, 1), Some(fg));
+        assert_eq!(surface.pixel(3, 2), Some(fg));
+
+        surface.fill_rect(0, 0, 0, 3, fg);
+        surface.fill_rect(4, 0, 10, 10, fg);
+        assert_eq!(surface.pixel(0, 0), Some(bg));
+    }
 }
