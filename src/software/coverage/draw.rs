@@ -14,6 +14,7 @@ use crate::surface::{Surface, blend};
 /// Pixels outside the `span` rectangle are clipped. Bold applies a one-pixel
 /// rightward double-strike by taking the maximum of each pixel's coverage and
 /// its left neighbour's coverage, so overlapping strokes blend once.
+#[cfg(test)]
 pub(crate) fn draw_glyph(
     surface: &mut Surface,
     origin: (u32, u32),
@@ -22,6 +23,37 @@ pub(crate) fn draw_glyph(
     glyph: &GlyphBitmap<'_>,
     color: Rgb8,
     bold: bool,
+) {
+    draw(surface, origin, span, baseline, glyph, color, bold, true);
+}
+
+/// Draws `glyph` clipped to the row span but free to overhang horizontally.
+///
+/// Wide glyphs (box-drawing, block elements, Nerd Font icons) may exceed a
+/// narrow cell; only the surface bounds clip them horizontally so ink is not
+/// truncated, while vertical clipping still prevents row bleed.
+pub(crate) fn draw_glyph_overhang(
+    surface: &mut Surface,
+    origin: (u32, u32),
+    span: (u32, u32),
+    baseline: u32,
+    glyph: &GlyphBitmap<'_>,
+    color: Rgb8,
+    bold: bool,
+) {
+    draw(surface, origin, span, baseline, glyph, color, bold, false);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw(
+    surface: &mut Surface,
+    origin: (u32, u32),
+    span: (u32, u32),
+    baseline: u32,
+    glyph: &GlyphBitmap<'_>,
+    color: Rgb8,
+    bold: bool,
+    clip_horizontal: bool,
 ) {
     let (span_width, span_height) = span;
     if span_width == 0 || span_height == 0 || glyph.is_empty() || glyph.coverage.is_empty() {
@@ -34,10 +66,17 @@ pub(crate) fn draw_glyph(
     let glyph_y0 = cell_y + i64::from(baseline) + i64::from(glyph.top);
     let bold_width = i64::from(glyph.width) + i64::from(bold);
 
-    // Intersect the glyph's (possibly shifted) bitmap, the cell span, and the
-    // surface bounds once so the inner loops need no per-pixel range checks.
-    let start_x = cell_x.max(glyph_x0);
-    let end_x = (cell_x + i64::from(span_width))
+    // Intersect the glyph's (possibly shifted) bitmap, the chosen horizontal
+    // clip, the cell row span, and the surface bounds once so the inner loops
+    // need no per-pixel range checks.
+    let clip_x0 = if clip_horizontal { cell_x } else { 0 };
+    let clip_x1 = if clip_horizontal {
+        cell_x + i64::from(span_width)
+    } else {
+        i64::from(surface.width())
+    };
+    let start_x = clip_x0.max(glyph_x0).max(0);
+    let end_x = clip_x1
         .min(glyph_x0 + bold_width)
         .min(i64::from(surface.width()));
     let start_y = cell_y.max(glyph_y0);

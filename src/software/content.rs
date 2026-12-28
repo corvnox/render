@@ -44,7 +44,7 @@ pub(crate) fn paint_with_source<V: FrameView + ?Sized, G: GlyphSource + ?Sized>(
         metrics,
         theme,
         |surface, text, origin, span, style| match source.glyph_for(text) {
-            Some(glyph) => coverage::draw_glyph(
+            Some(glyph) => coverage::draw_glyph_overhang(
                 surface,
                 origin,
                 span,

@@ -65,8 +65,9 @@ Dependencies resolve from git: `corvnox-kernel` (`corvnox/kernel`, optional) and
 font unchanged. `render_frame_with_glyphs` (and the terminal-facing
 `render_with_glyphs`) takes any type implementing `GlyphSource`, lays out cells
 from the source's `GlyphMetrics` (preserving the renderer's padding), and
-composites 8-bit coverage bitmaps at native size with clipping, synthetic bold,
-and a built-in bitmap fallback when `glyph_for` returns `None`.
+composites 8-bit coverage bitmaps at native size (row-clipped, horizontal
+overhang for wide glyphs, synthetic bold) with a bitmap fallback when
+`glyph_for` returns `None`.
 
 The `fonts` crate implements `GlyphSource` for `FontEngine`; the dependency
 runs from `fonts` to this crate, never the reverse.

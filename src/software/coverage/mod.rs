@@ -4,6 +4,8 @@
 
 mod draw;
 #[cfg(test)]
+mod overhang_tests;
+#[cfg(test)]
 mod tests;
 
-pub(crate) use draw::draw_glyph;
+pub(crate) use draw::draw_glyph_overhang;

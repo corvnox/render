@@ -167,7 +167,7 @@ fn bold_applies_a_single_max_coverage_double_strike() {
     assert_eq!(bold_surface.pixel(3, 1), Some(Rgb8::new(0, 0, 0)));
 }
 #[test]
-fn wide_glyph_spans_two_cells_and_is_clipped_to_the_span() {
+fn wide_glyph_spans_two_cells_and_overhangs_horizontally() {
     let metrics = GlyphMetrics::new(4, 2, 2);
     let mut source = MockSource::new(metrics);
     source.insert(
@@ -192,8 +192,11 @@ fn wide_glyph_spans_two_cells_and_is_clipped_to_the_span() {
         for x in 0..8 {
             assert_eq!(surface.pixel(x, y), Some(foreground), "cell pixel {x},{y}");
         }
-        for x in 8..16 {
-            assert_eq!(surface.pixel(x, y), Some(background), "clipped {x},{y}");
+        for x in 8..12 {
+            assert_eq!(surface.pixel(x, y), Some(foreground), "overhang {x},{y}");
+        }
+        for x in 12..16 {
+            assert_eq!(surface.pixel(x, y), Some(background), "outside {x},{y}");
         }
     }
 }
