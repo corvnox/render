@@ -16,9 +16,21 @@
 - Llenar con `theme.background_or(view.default_bg())`; resolver fg/bg por celda
   desde `ColorSpec::Default`, `Indexed(n)` mediante `view.palette_color(n)` y
   `Rgb`.
-- Cubrir ASCII imprimible `0x20..=0x7E` con una fuente bitmap compacta
-  incorporada; usar un glifo de reemplazo para otros clústeres; extender celdas
-  anchas en dos celdas; omitir continuaciones; dejar celdas vacías solo con fondo.
+- Mantener alfa directo por píxel: fondo por defecto alfa `0`, fondos explícitos
+  de celda/SGR bg, reverse, cursor, selección y glifos bitmap `255`, glifos de
+  cobertura compuestos según cobertura e imágenes con su alfa de origen. Exponer
+  `Surface::rgba() -> &[u8]` (`width * height * 4`) mientras
+  `pixels()`/`as_slice()` y PPM siguen en RGB.
+- Cubrir ASCII imprimible `0x20..=0x7E` con fuente bitmap compacta; reemplazo
+  para otros clústeres; celdas anchas en dos, continuaciones omitidas, vacías con fondo.
+- `RenderOptions { prefer_font, box_drawing, block_elements, braille }`: por
+  defecto `prefer_font = false` y los tres rangos `true`, con
+  `SoftwareRenderer::{with_options, options, set_options}`. Los rangos activos
+  dibujan sprites compactos por celda antes que `GlyphSource`/fuente
+  (`prefer_font = true` prefiere el glifo de la fuente y deja sprites como
+  fallback) para box `U+2500..=257F`, blocks/sombras `U+2580..=259F` y braille
+  `U+2800..=28FF`; opción apagada cae a fuente/bitmap. Sombras `░▒▓` con
+  dithering global sin costuras, caja por eje (horizontal ~2 px, vertical 1 px) y braille con `div_ceil(2)` de alto.
 - Aplicar reverse, dim (mezcla fg/bg al 50%), negrita (doble trazo de un píxel),
   hidden (omite glifo/decoraciones), estilos de subrayado, tachado y línea
   superior. Ignorar itálica y parpadeo.
@@ -78,10 +90,11 @@
 
 ## Pruebas y próximos pasos
 
-- Archivos de integración cubren superficie/PPM, el nuevo contrato `FrameView`
-  falso sin kernel (incluida la seguridad para objetos de `Renderer`, temas,
-  imágenes y cursor), la suite completa condicionada al kernel, fuentes de glifos,
-  capas de imagen y estilos de cursor.
+- Archivos de integración cubren superficie/PPM, el contrato `FrameView` falso
+  sin kernel (incluida la seguridad para objetos de `Renderer`, temas, imágenes
+  y cursor), la suite completa condicionada al kernel, fuentes de glifos, capas
+  de imagen, estilos de cursor, semántica de alfa directo (`alpha_channel.rs`) y
+  geometría, opciones y fallbacks de sprites (`render_sprites.rs`).
 - Próximos pasos: fixtures PPM dorados, pruebas de equivalencia de damage,
   propiedades para límites y escalado, más cobertura de glifos/decoraciones y
   paridad con backend GPU.

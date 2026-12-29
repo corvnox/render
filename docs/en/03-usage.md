@@ -1,21 +1,15 @@
 # Using corvnox-render
-
 English | [Español](../es/03-usage.md)
-
 Add `corvnox-render` and, for the default `kernel` feature, `corvnox-kernel` and
 `corvnox-types`:
-
 ```toml
 [dependencies]
 corvnox-render = { git = "https://github.com/corvnox/render" }
 corvnox-kernel = { git = "https://github.com/corvnox/kernel" }
 corvnox-types = { git = "https://github.com/corvnox/libs", package = "corvnox-types" }
 ```
-
 For kernel-free builds use `default-features = false` and implement `FrameView`.
-
 ## Render a terminal to PPM (`kernel` feature)
-
 ```rust
 use corvnox_kernel::{Terminal, TerminalConfig};
 use corvnox_render::{CellMetrics, SoftwareRenderer};
@@ -28,21 +22,16 @@ let renderer = SoftwareRenderer::new(CellMetrics::default());
 let surface = renderer.render(&terminal).expect("render"); // 320x64
 let ppm = surface.to_ppm().expect("encode ppm");
 ```
-
 `render_themed`, `render_themed_with_images`, `render_with_glyphs`, and
 `render_with_glyphs_and_images` accept `&Terminal` under `kernel`. The library
 stays `no_std`; the host owns `std::fs` and optional `PpmSink` streaming.
-
 ## Render a custom view or through the `Renderer` trait
-
 ```rust
 use corvnox_render::{
     Attrs, CellExtent, CellMetrics, CellPos, CellView, CursorView, FrameView, Renderer, Rgb8,
     SoftwareRenderer, Theme,
 };
-
 struct Snapshot;
-
 impl FrameView for Snapshot {
     fn cols(&self) -> usize { 2 }
     fn rows(&self) -> usize { 1 }
@@ -58,38 +47,54 @@ impl FrameView for Snapshot {
         CursorView::new(CellPos::new(0, 0), 0, Rgb8::new(255, 255, 255), false)
     }
 }
-
 let renderer = SoftwareRenderer::new(CellMetrics::default());
 let surface = renderer.render_view(&Snapshot).expect("render view");
 let backend: &dyn Renderer = &renderer;
 let frame = backend.render_frame(&Snapshot, Theme::default(), &[]).expect("trait");
 assert_eq!(surface, frame);
 ```
-
 `SoftwareRenderer` also exposes `render_view_themed`, `render_frame(view, theme,
 images)`, and `render_frame_with_glyphs(view, theme, &mut source, images)`.
-`CellExtent` distinguishes `Narrow`, `Wide`, and `Continuation` cells; wide cells
-span two columns.
-
+`CellExtent` distinguishes `Narrow`, `Wide`, and `Continuation`; wide cells span
+two columns.
+## Sprite options and alpha output
+```rust
+use corvnox_render::{CellMetrics, RenderOptions, SoftwareRenderer};
+let mut renderer = SoftwareRenderer::with_options(
+    CellMetrics::default(),
+    RenderOptions {
+        prefer_font: false,   // false: sprites first; true: font glyph first
+        box_drawing: true,    // U+2500..=257F geometry
+        block_elements: true, // U+2580..=259F geometry
+        braille: false,       // U+2800..=28FF fall back to glyph source/bitmap
+    },
+);
+let mut options = renderer.options(); options.braille = true;
+renderer.set_options(options);
+let surface = renderer.render(&terminal).expect("render");
+assert_eq!(surface.rgba().len(), surface.pixels().len() * 4); // straight RGBA
+let _alpha = surface.rgba()[3]; // 0 for the default transparent background
+```
+Sprites use real cell size and win over `GlyphSource`/font by default;
+`prefer_font = true` prefers the font glyph with sprites as fallback. Shades
+`░▒▓` dither globally (no seams), box strokes scale per axis (horizontal ~2 px,
+vertical 1 px), braille dots use `div_ceil(2)` height. `pixels()`/`as_slice()`
+and PPM stay RGB; explicit backgrounds, reverse, cursor, selection and bitmap
+glyphs are alpha `255`; coverage glyphs/images keep their alpha (background `0`).
 ## Custom metrics and errors
-
 ```rust
 use corvnox_render::{CellMetrics, RenderError, SoftwareRenderer};
-
 fn render_custom(view: &impl corvnox_render::FrameView) -> Result<corvnox_render::Surface, RenderError> {
     let metrics = CellMetrics::new(6, 12, 4)?; // width = 8 + cols*6, height = 8 + rows*12
     SoftwareRenderer::new(metrics).render_view(view)
 }
 ```
-
 `CellMetrics::new` returns `RenderError::InvalidMetrics` for zero cell dimensions;
 oversized output returns `RenderError::TooLarge`. `Surface` exposes bounds-checked
-`pixel`/`set_pixel`, `pixels`, `as_slice`, `to_ppm`, and `write_ppm`.
-
+`pixel`/`set_pixel`, `pixels`, `rgba`, `as_slice`, `to_ppm`, and `write_ppm`.
 ## Behavioral notes
-
 - Colors resolve from the view palette/defaults at render time; `Theme` overrides
   background, foreground, and cursor when set.
 - Rendering is read-only and deterministic; italic and blink are ignored.
-- Non-ASCII clusters use a replacement box glyph; ASCII uses the 5x7 bitmap.
+- Non-ASCII clusters not handled as sprites use the replacement box glyph.
 - Image layers draw over backgrounds and beneath glyphs, decorations, and cursor.

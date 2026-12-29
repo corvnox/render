@@ -2,9 +2,13 @@
 
 //! Pixel surface and P6 PPM encoding.
 
+mod blend;
 mod pixels;
 mod ppm;
+mod rows;
 
-pub(crate) use pixels::blend;
+#[cfg(test)]
+pub(crate) use blend::blend;
+pub(crate) use blend::composite;
 pub use pixels::{MAX_SURFACE_DIMENSION, MAX_SURFACE_PIXELS, Surface};
 pub use ppm::PpmSink;

@@ -6,6 +6,7 @@ use crate::error::RenderError;
 use crate::font::GlyphSource;
 use crate::frame::FrameView;
 use crate::metrics::CellMetrics;
+use crate::options::RenderOptions;
 use crate::renderer::Renderer;
 use crate::software::{ImageLayer, pipeline};
 use crate::style::Theme;
@@ -25,19 +26,45 @@ use crate::surface::Surface;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct SoftwareRenderer {
     metrics: CellMetrics,
+    options: RenderOptions,
 }
 
 impl SoftwareRenderer {
-    /// Creates a renderer with the given cell metrics.
+    /// Creates a renderer with the given cell metrics and all sprite options on.
     #[must_use]
     pub const fn new(metrics: CellMetrics) -> Self {
-        Self { metrics }
+        Self {
+            metrics,
+            options: RenderOptions {
+                prefer_font: false,
+                box_drawing: true,
+                block_elements: true,
+                braille: true,
+            },
+        }
+    }
+
+    /// Creates a renderer with explicit cell metrics and sprite options.
+    #[must_use]
+    pub const fn with_options(metrics: CellMetrics, options: RenderOptions) -> Self {
+        Self { metrics, options }
     }
 
     /// Returns the metrics used by this renderer.
     #[must_use]
     pub const fn metrics(&self) -> CellMetrics {
         self.metrics
+    }
+
+    /// Returns the sprite options used by this renderer.
+    #[must_use]
+    pub const fn options(&self) -> RenderOptions {
+        self.options
+    }
+
+    /// Replaces the sprite options used by this renderer.
+    pub fn set_options(&mut self, options: RenderOptions) {
+        self.options = options;
     }
 
     /// Renders `view` with the default theme and no image overlays.
@@ -66,7 +93,7 @@ impl SoftwareRenderer {
         theme: Theme,
         images: &[ImageLayer<'_>],
     ) -> Result<Surface, RenderError> {
-        pipeline::render(view, self.metrics, theme, images)
+        pipeline::render(view, self.metrics, theme, images, self.options)
     }
 
     /// Renders `view` using glyphs supplied by `glyphs` and image overlays.
@@ -96,7 +123,15 @@ impl SoftwareRenderer {
             glyph_metrics.cell_height,
             self.metrics.padding(),
         )?;
-        pipeline::render_with_glyphs(view, metrics, theme, glyph_metrics, glyphs, images)
+        pipeline::render_with_glyphs(
+            view,
+            metrics,
+            theme,
+            glyph_metrics,
+            glyphs,
+            images,
+            self.options,
+        )
     }
 }
 
@@ -107,7 +142,7 @@ impl Renderer for SoftwareRenderer {
         theme: Theme,
         images: &[ImageLayer<'_>],
     ) -> Result<Surface, RenderError> {
-        pipeline::render(view, self.metrics, theme, images)
+        pipeline::render(view, self.metrics, theme, images, self.options)
     }
 
     fn render_frame_with_glyphs(
@@ -123,6 +158,14 @@ impl Renderer for SoftwareRenderer {
             glyph_metrics.cell_height,
             self.metrics.padding(),
         )?;
-        pipeline::render_with_glyphs(view, metrics, theme, glyph_metrics, glyphs, images)
+        pipeline::render_with_glyphs(
+            view,
+            metrics,
+            theme,
+            glyph_metrics,
+            glyphs,
+            images,
+            self.options,
+        )
     }
 }

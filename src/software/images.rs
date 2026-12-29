@@ -2,15 +2,12 @@
 
 //! Local image overlays composited beneath glyphs, decorations and the cursor.
 //!
-//! [`ImageLayer`] describes a straight-alpha RGBA8 image placed into an
-//! arbitrary destination rectangle of a rendered [`Surface`]. [`paint`] runs
-//! after the cell backgrounds and before text, decorations and the cursor, so
-//! terminal content stays readable above overlays. Compositing never allocates
-//! and only iterates the clipped destination rectangle.
+//! [`ImageLayer`] is a straight-alpha RGBA8 image placed into a destination
+//! rectangle of a [`Surface`], composited after backgrounds and beneath text.
 
 use corvnox_types::Rgb8;
 
-use crate::surface::{Surface, blend};
+use crate::surface::{Surface, composite};
 
 /// RGBA8 image layer composited into a rendered surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -152,13 +149,26 @@ fn paint_layer(surface: &mut Surface, layer: &ImageLayer<'_>) {
         let Some(row_offset) = source_y.checked_mul(row_bytes) else {
             continue;
         };
-        let Some(dest_row) = surface.row_mut(dest_y) else {
+        let Some((dest_row, rgba_row)) = surface.row_pair_mut(dest_y) else {
             continue;
         };
         let Some(dest_row) = dest_row.get_mut(dest_x_start..dest_x_end) else {
             continue;
         };
-        for (dx, dest_pixel) in dest_row.iter_mut().enumerate() {
+        let Some(rgba_start) = dest_x_start.checked_mul(4) else {
+            continue;
+        };
+        let Some(rgba_end) = dest_x_end.checked_mul(4) else {
+            continue;
+        };
+        let Some(rgba_row) = rgba_row.get_mut(rgba_start..rgba_end) else {
+            continue;
+        };
+        for (dx, (dest_pixel, dest_rgba)) in dest_row
+            .iter_mut()
+            .zip(rgba_row.as_chunks_mut::<4>().0)
+            .enumerate()
+        {
             let Ok(dx) = u64::try_from(dx) else {
                 continue;
             };
@@ -171,18 +181,19 @@ fn paint_layer(surface: &mut Surface, layer: &ImageLayer<'_>) {
             else {
                 continue;
             };
-            let Some(rgba) = source_index
+            let Some(source) = source_index
                 .checked_add(4)
                 .and_then(|end| layer.pixels.get(source_index..end))
             else {
                 continue;
             };
-            let alpha = rgba[3];
-            if alpha == 0 {
+            let (Some(&red), Some(&green), Some(&blue), Some(&coverage)) =
+                (source.first(), source.get(1), source.get(2), source.get(3))
+            else {
                 continue;
-            }
-            let foreground = Rgb8::new(rgba[0], rgba[1], rgba[2]);
-            *dest_pixel = blend(*dest_pixel, foreground, alpha);
+            };
+            let foreground = Rgb8::new(red, green, blue);
+            composite(dest_pixel, dest_rgba, foreground, coverage);
         }
     }
 }

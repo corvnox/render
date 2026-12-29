@@ -5,8 +5,13 @@ use std::collections::HashMap;
 
 use corvnox_kernel::{Terminal, TerminalConfig};
 use corvnox_render::{
-    CellMetrics, GlyphBitmap, GlyphMetrics, GlyphSource, Rgb8, SoftwareRenderer, Theme,
+    CellMetrics, GlyphBitmap, GlyphMetrics, GlyphSource, Rgb8, SoftwareRenderer, Surface, Theme,
 };
+
+fn alpha_at(surface: &Surface, x: u32, y: u32) -> u8 {
+    let index = ((y * surface.width() + x) * 4 + 3) as usize;
+    surface.rgba()[index]
+}
 
 struct OwnedGlyph {
     width: u32,
@@ -89,9 +94,13 @@ fn glyph_placement_and_coverage_follow_baseline_offsets() {
     let background = Rgb8::new(0, 0, 0);
     let foreground = Rgb8::new(255, 255, 255);
     assert_eq!(surface.pixel(2, 2), Some(foreground), "full coverage pixel");
-    assert_eq!(surface.pixel(3, 2), Some(Rgb8::new(128, 128, 128)));
+    assert_eq!(alpha_at(&surface, 2, 2), 255);
+    assert_eq!(surface.pixel(3, 2), Some(foreground));
+    assert_eq!(alpha_at(&surface, 3, 2), 128);
     assert_eq!(surface.pixel(2, 3), Some(background), "zero coverage pixel");
+    assert_eq!(alpha_at(&surface, 2, 3), 0);
     assert_eq!(surface.pixel(3, 3), Some(foreground));
+    assert_eq!(alpha_at(&surface, 3, 3), 255);
     assert_eq!(surface.pixel(2, 1), Some(background));
     assert_eq!(surface.pixel(5, 2), Some(background), "next cell untouched");
 }
@@ -150,21 +159,29 @@ fn bold_applies_a_single_max_coverage_double_strike() {
     let normal_surface = renderer
         .render_with_glyphs(&normal, contrast_theme(), &mut source)
         .expect("render");
-    assert_eq!(normal_surface.pixel(0, 1), Some(Rgb8::new(100, 100, 100)));
-    assert_eq!(normal_surface.pixel(1, 1), Some(Rgb8::new(200, 200, 200)));
+    let foreground = Rgb8::new(255, 255, 255);
+    assert_eq!(normal_surface.pixel(0, 1), Some(foreground));
+    assert_eq!(alpha_at(&normal_surface, 0, 1), 100);
+    assert_eq!(normal_surface.pixel(1, 1), Some(foreground));
+    assert_eq!(alpha_at(&normal_surface, 1, 1), 200);
     assert_eq!(normal_surface.pixel(2, 1), Some(Rgb8::new(0, 0, 0)));
+    assert_eq!(alpha_at(&normal_surface, 2, 1), 0);
 
     let bold_surface = renderer
         .render_with_glyphs(&bold, contrast_theme(), &mut source)
         .expect("render");
-    assert_eq!(bold_surface.pixel(0, 1), Some(Rgb8::new(100, 100, 100)));
-    assert_eq!(bold_surface.pixel(1, 1), Some(Rgb8::new(200, 200, 200)));
+    assert_eq!(bold_surface.pixel(0, 1), Some(foreground));
+    assert_eq!(alpha_at(&bold_surface, 0, 1), 100);
+    assert_eq!(bold_surface.pixel(1, 1), Some(foreground));
+    assert_eq!(alpha_at(&bold_surface, 1, 1), 200);
     assert_eq!(
         bold_surface.pixel(2, 1),
-        Some(Rgb8::new(200, 200, 200)),
+        Some(foreground),
         "shifted strike uses the left neighbour's coverage once"
     );
+    assert_eq!(alpha_at(&bold_surface, 2, 1), 200);
     assert_eq!(bold_surface.pixel(3, 1), Some(Rgb8::new(0, 0, 0)));
+    assert_eq!(alpha_at(&bold_surface, 3, 1), 0);
 }
 #[test]
 fn wide_glyph_spans_two_cells_and_overhangs_horizontally() {

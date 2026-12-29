@@ -15,9 +15,24 @@
   64 Mi pixels total (`RenderError::TooLarge` on violation or overflow).
 - Fill with `theme.background_or(view.default_bg())`; resolve per-cell fg/bg from
   `ColorSpec::Default`, `Indexed(n)` via `view.palette_color(n)`, and `Rgb`.
+- Maintain straight alpha per pixel: default background alpha `0`, explicit
+  cell backgrounds/SGR bg, reverse, cursor, selection and bitmap glyphs `255`,
+  coverage glyphs composed by coverage, and image layers with their source
+  alpha. Expose `Surface::rgba() -> &[u8]` (`width * height * 4`) while
+  `pixels()`/`as_slice()` and PPM remain RGB.
 - Cover printable ASCII `0x20..=0x7E` with a built-in compact bitmap font; use a
   replacement glyph for other clusters; span wide cells across two cells; skip
   continuation cells; keep blank cells background-only.
+- Default `RenderOptions { prefer_font, box_drawing, block_elements, braille }`
+  with `prefer_font = false` and the three range toggles `true`, exposing
+  `SoftwareRenderer::{with_options, options, set_options}`. Enabled ranges draw
+  compact cell-sized geometric sprites for box drawing `U+2500..=257F`, block
+  elements/shades `U+2580..=259F`, and braille `U+2800..=28FF`, ahead of
+  `GlyphSource`/font by default; `prefer_font = true` prefers the font glyph and
+  keeps sprites as fallback when the source declines; disabled options fall back
+  to the glyph source or bitmap. Shades `░▒▓` dither in global surface
+  coordinates (no cell seams), box-drawing strokes scale per axis (horizontal
+  ~2 px on tall cells, vertical 1 px), and braille dots use `div_ceil(2)` height.
 - Apply reverse, dim (50% fg/bg blend), bold (one-pixel double-strike), hidden
   (skip glyph/decorations), underline styles, strikethrough, and overline. Ignore
   italic and blink.
@@ -72,9 +87,10 @@
 
 ## Testing and next steps
 
-- Integration files cover surface/PPM, the new fake-`FrameView` contract without
+- Integration files cover surface/PPM, the fake-`FrameView` contract without
   the kernel (including `Renderer` object safety, themes, images, cursor), the
-  full kernel-gated rendering suite, glyph sources, image overlays, and
-  cursor styles.
+  full kernel-gated rendering suite, glyph sources, image overlays, cursor
+  styles, straight-alpha semantics (`alpha_channel.rs`), and sprite geometry,
+  options, and fallbacks (`render_sprites.rs`).
 - Next: golden PPM fixtures, damage-equivalence tests, property tests for bounds
   and scaling, more glyph/decoration coverage, and GPU backend parity.

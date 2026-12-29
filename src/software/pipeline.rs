@@ -6,6 +6,7 @@ use crate::error::RenderError;
 use crate::font::{GlyphMetrics, GlyphSource};
 use crate::frame::FrameView;
 use crate::metrics::CellMetrics;
+use crate::options::RenderOptions;
 use crate::software::{ImageLayer, background, content, cursor, images};
 use crate::style::Theme;
 use crate::surface::Surface;
@@ -15,13 +16,14 @@ pub(crate) fn render<V: FrameView + ?Sized>(
     metrics: CellMetrics,
     theme: Theme,
     images: &[ImageLayer<'_>],
+    options: RenderOptions,
 ) -> Result<Surface, RenderError> {
     let (width, height) = dimensions(view, metrics)?;
     let background_color = theme.background_or(view.default_bg());
     let mut surface = Surface::new(width, height, background_color)?;
     background::paint(&mut surface, view, metrics, theme);
     images::paint(&mut surface, images);
-    content::paint(&mut surface, view, metrics, theme);
+    content::paint(&mut surface, view, metrics, theme, options);
     cursor::paint(&mut surface, view, metrics, theme);
     Ok(surface)
 }
@@ -33,13 +35,22 @@ pub(crate) fn render_with_glyphs<V: FrameView + ?Sized, G: GlyphSource + ?Sized>
     glyph_metrics: GlyphMetrics,
     glyphs: &mut G,
     images: &[ImageLayer<'_>],
+    options: RenderOptions,
 ) -> Result<Surface, RenderError> {
     let (width, height) = dimensions(view, metrics)?;
     let background_color = theme.background_or(view.default_bg());
     let mut surface = Surface::new(width, height, background_color)?;
     background::paint(&mut surface, view, metrics, theme);
     images::paint(&mut surface, images);
-    content::paint_with_source(&mut surface, view, metrics, theme, glyph_metrics, glyphs);
+    content::paint_with_source(
+        &mut surface,
+        view,
+        metrics,
+        theme,
+        glyph_metrics,
+        glyphs,
+        options,
+    );
     cursor::paint(&mut surface, view, metrics, theme);
     Ok(surface)
 }

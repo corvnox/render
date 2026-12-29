@@ -36,11 +36,25 @@ pub(crate) fn paint<V: FrameView + ?Sized>(
         3 | 4 => {
             let line_height = if height > 1 { 2 } else { 1 };
             let top = y.saturating_add(height.saturating_sub(line_height));
-            surface.fill_rect(x, top, width, line_height, theme.cursor_or(cursor.color));
+            surface.fill_rect(
+                x,
+                top,
+                width,
+                line_height,
+                theme.cursor_or(cursor.color),
+                u8::MAX,
+            );
         }
         5 | 6 => {
             let bar_width = if width >= 4 { 2 } else { 1 };
-            surface.fill_rect(x, y, bar_width, height, theme.cursor_or(cursor.color));
+            surface.fill_rect(
+                x,
+                y,
+                bar_width,
+                height,
+                theme.cursor_or(cursor.color),
+                u8::MAX,
+            );
         }
         _ => invert_rect(surface, x, y, width, height),
     }
