@@ -14,6 +14,8 @@ mod origin;
 mod pipeline;
 mod raster;
 mod renderer;
+#[cfg(feature = "kernel")]
+mod scroll;
 
 pub use images::ImageLayer;
 pub use renderer::SoftwareRenderer;

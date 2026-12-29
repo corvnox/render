@@ -3,7 +3,7 @@
 //! Second rendering pass: glyphs and text decorations on top of backgrounds.
 
 use crate::font::{self, GlyphMetrics, GlyphSource};
-use crate::frame::{CellExtent, FrameView};
+use crate::frame::{CellExtent, FrameView, viewport_cell};
 use crate::metrics::CellMetrics;
 use crate::software::{coverage, decoration, raster};
 use crate::style::{self, CellStyle, Theme};
@@ -82,7 +82,7 @@ fn for_each_cell<V: FrameView + ?Sized>(
             continue;
         };
         for col in 0..view.cols() {
-            let Some(cell) = view.cell(row, col) else {
+            let Some(cell) = viewport_cell(view, row, col) else {
                 continue;
             };
             let extent = cell.extent();

@@ -4,7 +4,7 @@
 
 use corvnox_types::Rgb8;
 
-use crate::frame::FrameView;
+use crate::frame::{FrameView, effective_offset};
 use crate::metrics::CellMetrics;
 use crate::software::origin;
 use crate::style::Theme;
@@ -16,6 +16,9 @@ pub(crate) fn paint<V: FrameView + ?Sized>(
     metrics: CellMetrics,
     theme: Theme,
 ) {
+    if effective_offset(view) > 0 {
+        return;
+    }
     let cursor = view.cursor();
     if !cursor.visible {
         return;

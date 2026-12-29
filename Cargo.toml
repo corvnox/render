@@ -25,3 +25,11 @@ corvnox-types = { git = "https://github.com/corvnox/libs", package = "corvnox-ty
 name = "bench_glyphs"
 path = "examples/bench_glyphs.rs"
 required-features = ["kernel"]
+
+[patch."https://github.com/corvnox/kernel"]
+corvnox-kernel = { path = "../kernel" }
+
+[patch."https://github.com/corvnox/libs"]
+corvnox-types = { path = "../libs/types" }
+corvnox-text = { path = "../libs/text" }
+corvnox-vt = { path = "../libs/vt" }

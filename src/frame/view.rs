@@ -23,10 +23,50 @@ pub trait FrameView {
     /// Returns the number of rows in the active grid.
     fn rows(&self) -> usize;
 
-    /// Looks up the cell at zero-based `(row, col)`.
+    /// Looks up the active grid cell at zero-based `(row, col)`.
     ///
     /// Returns `None` when either coordinate is outside the active grid.
+    /// Scrollback rows are exposed separately via [`Self::scrollback_cell`];
+    /// renderers compose them with [`Self::scroll_offset`].
     fn cell(&self, row: usize, col: usize) -> Option<CellView<'_>>;
+
+    /// Returns how many rows the viewport is scrolled up into scrollback.
+    ///
+    /// `0` (the default) renders the active grid unchanged. When positive, the
+    /// top rows come from scrollback history and the remaining rows from active
+    /// rows starting at row `0`; values beyond [`Self::scrollback_len`] are
+    /// clamped while rendering. The cursor is hidden whenever the effective
+    /// offset is positive.
+    fn scroll_offset(&self) -> usize {
+        0
+    }
+
+    /// Returns the number of scrollback history rows above the active grid.
+    ///
+    /// Defaults to `0` for views without scrollback access.
+    fn scrollback_len(&self) -> usize {
+        0
+    }
+
+    /// Looks up a scrollback cell at `(row, col)`, where `row` is zero-based
+    /// from the oldest retained history row.
+    ///
+    /// Returns `None` when outside scrollback or when the view has no
+    /// scrollback support (the default). Cells preserve width class, extent,
+    /// attributes and cluster text just like active cells.
+    fn scrollback_cell(&self, row: usize, col: usize) -> Option<CellView<'_>> {
+        let _ = (row, col);
+        None
+    }
+
+    /// Reports whether viewport row `row` is soft-wrapped into the next row.
+    ///
+    /// `row` is a viewport row after applying [`Self::scroll_offset`], not an
+    /// active-grid or scrollback index. Defaults to `false`.
+    fn row_wrapped(&self, row: usize) -> bool {
+        let _ = row;
+        false
+    }
 
     /// Returns the current default foreground color (OSC 10).
     fn default_fg(&self) -> Rgb8;

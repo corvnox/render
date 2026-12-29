@@ -2,7 +2,7 @@
 
 //! First rendering pass: fill each cell rectangle with its background color.
 
-use crate::frame::FrameView;
+use crate::frame::{FrameView, viewport_cell};
 use crate::metrics::CellMetrics;
 use crate::software::origin;
 use crate::style::{self, Theme};
@@ -16,7 +16,7 @@ pub(crate) fn paint<V: FrameView + ?Sized>(
 ) {
     for row in 0..view.rows() {
         for col in 0..view.cols() {
-            let Some(cell) = view.cell(row, col) else {
+            let Some(cell) = viewport_cell(view, row, col) else {
                 continue;
             };
             let Some((x, y)) = origin::cell_origin(metrics, row, col) else {
