@@ -94,13 +94,31 @@ impl Surface {
     }
 
     pub(crate) fn fill_rect(&mut self, x: u32, y: u32, width: u32, height: u32, color: Rgb8) {
+        if width == 0 || height == 0 {
+            return;
+        }
         for dy in 0..height {
             let py = y.saturating_add(dy);
-            for dx in 0..width {
-                let px = x.saturating_add(dx);
-                let _ = self.set_pixel(px, py, color);
+            let Some(row) = self.row_mut(py) else {
+                continue;
+            };
+            let start = (x as usize).min(row.len());
+            let end = (x as usize).saturating_add(width as usize).min(row.len());
+            if start < end {
+                row[start..end].fill(color);
             }
         }
+    }
+
+    /// Returns one mutable row of pixels, or `None` when `y` is out of bounds.
+    pub(crate) fn row_mut(&mut self, y: u32) -> Option<&mut [Rgb8]> {
+        if y >= self.height {
+            return None;
+        }
+        let row = usize::try_from(y).ok()?;
+        let width = usize::try_from(self.width).ok()?;
+        let start = row.checked_mul(width)?;
+        self.pixels.get_mut(start..start.checked_add(width)?)
     }
 
     fn index(&self, x: u32, y: u32) -> Option<usize> {
@@ -110,13 +128,30 @@ impl Surface {
         let row = usize::try_from(y).ok()?;
         let col = usize::try_from(x).ok()?;
         let width = usize::try_from(self.width).ok()?;
-        let index = row.checked_mul(width)?.checked_add(col)?;
-        let count = checked_pixel_count(self.width, self.height).ok()?;
-        if index >= count {
-            return None;
-        }
-        Some(index)
+        row.checked_mul(width)?.checked_add(col)
     }
+}
+
+/// Blends `foreground` over `background` with 8-bit linear coverage.
+#[inline]
+pub(crate) fn blend(background: Rgb8, foreground: Rgb8, coverage: u8) -> Rgb8 {
+    if coverage == 0 {
+        return background;
+    }
+    if coverage == u8::MAX {
+        return foreground;
+    }
+    let alpha = u32::from(coverage);
+    let inverse = 255 - alpha;
+    let channel = |foreground: u8, background: u8| -> u8 {
+        let value = (u32::from(foreground) * alpha + u32::from(background) * inverse + 127) / 255;
+        u8::try_from(value).unwrap_or(background)
+    };
+    Rgb8::new(
+        channel(foreground.r, background.r),
+        channel(foreground.g, background.g),
+        channel(foreground.b, background.b),
+    )
 }
 
 pub(crate) fn checked_pixel_count(width: u32, height: u32) -> Result<usize, RenderError> {

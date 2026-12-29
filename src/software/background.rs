@@ -2,25 +2,27 @@
 
 //! First rendering pass: fill each cell rectangle with its background color.
 
-use corvnox_kernel::Screen;
-use corvnox_types::CellPos;
-
+use crate::frame::{FrameView, viewport_cell};
 use crate::metrics::CellMetrics;
 use crate::software::origin;
-use crate::style;
+use crate::style::{self, Theme};
 use crate::surface::Surface;
 
-pub(crate) fn paint(surface: &mut Surface, screen: &Screen, metrics: CellMetrics) {
-    let size = screen.size();
-    for row in 0..size.rows {
-        for col in 0..size.cols {
-            let Some(cell) = screen.cell(CellPos::new(row, col)) else {
+pub(crate) fn paint<V: FrameView + ?Sized>(
+    surface: &mut Surface,
+    view: &V,
+    metrics: CellMetrics,
+    theme: Theme,
+) {
+    for row in 0..view.rows() {
+        for col in 0..view.cols() {
+            let Some(cell) = viewport_cell(view, row, col) else {
                 continue;
             };
             let Some((x, y)) = origin::cell_origin(metrics, row, col) else {
                 continue;
             };
-            let cell_style = style::resolve(screen, cell.attrs());
+            let cell_style = style::resolve(view, cell.attrs(), theme);
             surface.fill_rect(
                 x,
                 y,

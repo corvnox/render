@@ -5,5 +5,6 @@
 mod pixels;
 mod ppm;
 
+pub(crate) use pixels::blend;
 pub use pixels::{MAX_SURFACE_DIMENSION, MAX_SURFACE_PIXELS, Surface};
 pub use ppm::PpmSink;
