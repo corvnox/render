@@ -23,12 +23,14 @@ pub(crate) fn paint<V: FrameView + ?Sized>(
                 continue;
             };
             let cell_style = style::resolve(view, cell.attrs(), theme);
+            let alpha = if cell_style.explicit_bg { u8::MAX } else { 0 };
             surface.fill_rect(
                 x,
                 y,
                 metrics.cell_width(),
                 metrics.cell_height(),
                 cell_style.bg,
+                alpha,
             );
         }
     }

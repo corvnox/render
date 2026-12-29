@@ -12,6 +12,7 @@ use crate::style::Theme;
 pub(crate) struct CellStyle {
     pub(crate) fg: Rgb8,
     pub(crate) bg: Rgb8,
+    pub(crate) explicit_bg: bool,
     pub(crate) underline_color: Rgb8,
     pub(crate) underline: UnderlineStyle,
     pub(crate) bold: bool,
@@ -33,7 +34,9 @@ pub(crate) fn resolve<V: FrameView + ?Sized>(view: &V, attrs: Attrs, theme: Them
     let bg_default = theme.background_or(view.default_bg());
     let mut fg = resolve_color(view, attrs.fg, fg_default);
     let mut bg = resolve_color(view, attrs.bg, bg_default);
-    if attrs.flags.contains(AttrFlags::REVERSE) {
+    let reverse = attrs.flags.contains(AttrFlags::REVERSE);
+    let explicit_bg = reverse || !matches!(attrs.bg, ColorSpec::Default);
+    if reverse {
         core::mem::swap(&mut fg, &mut bg);
     }
     if attrs.flags.contains(AttrFlags::DIM) {
@@ -46,6 +49,7 @@ pub(crate) fn resolve<V: FrameView + ?Sized>(view: &V, attrs: Attrs, theme: Them
     CellStyle {
         fg,
         bg,
+        explicit_bg,
         underline_color,
         underline: attrs.underline,
         bold: attrs.flags.contains(AttrFlags::BOLD),

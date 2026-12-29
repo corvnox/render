@@ -27,13 +27,15 @@
 
 ## Estructura
 
-- `src/` sigue RFMT: carpetas de responsabilidad `frame/`, `surface/`, `font/`,
-  `style/`, `software/` más `renderer.rs`; los `mod.rs` son solo cableado; los
-  archivos fuente quedan por debajo de 200 líneas.
+- `src/` sigue RFMT: carpetas de responsabilidad `frame/`, `surface/` (con
+  `blend.rs`, `rows.rs`), `font/`, `style/`, `software/` (con geometría dinámica
+  en `sprites/`), más `options.rs` y `renderer.rs`; los `mod.rs` son solo
+  cableado; los archivos fuente quedan por debajo de 200 líneas.
 - `tests/` contiene archivos de integración: `surface_and_ppm.rs`,
-  `frame_view.rs` y suites condicionadas al kernel (`images.rs`,
-  `render_contract.rs`, `render_cursor.rs`, `render_glyph_contract.rs`,
-  `render_glyphs.rs`, `render_text.rs`, `render_wide.rs`) marcadas con
+  `frame_view.rs`, `alpha_channel.rs`, `render_sprites.rs`, `scroll_view.rs` y
+  suites condicionadas al kernel (`images.rs`, `render_contract.rs`,
+  `render_cursor.rs`, `render_glyph_contract.rs`, `render_glyphs.rs`,
+  `render_text.rs`, `render_wide.rs`, `scroll_render.rs`) marcadas con
   `#![cfg(feature = "kernel")]`.
 - `docs/` contiene documentación bilingüe EN/ES más `docs/README.md`.
 
@@ -72,8 +74,13 @@ dimensiones y resize, inmutabilidad del terminal, fondo vacío y OSC 11, píxele
 glifos ASCII con hash de snapshot fijo, colores SGR/OSC, reverse/hidden/dim/bold/
 underline/strike, fallback CJK ancho y fondos de continuación, glifos de
 reemplazo no ASCII, fuentes de glifos, capas de imagen y visibilidad, posición y
-estilos de cursor. Las pruebas usan entrada determinista y no usan reloj, sistema
-de archivos ni red.
+estilos de cursor. `alpha_channel.rs` cubre el almacenamiento empaquetado de
+`Surface::rgba()`, fondos por defecto transparentes, píxeles opacos explícitos/
+reverse/cursor y glifos con alfa de cobertura. `render_sprites.rs` cubre
+defaults/accessors de `RenderOptions`, geometría de box drawing/bloques/braille
+dimensionada por celda, conexión en bordes con varios tamaños y fallback a
+`GlyphSource`/bitmap al desactivar opciones. Las pruebas usan entrada determinista
+y no usan reloj, sistema de archivos ni red.
 
 ## Cabeceras de licencia
 

@@ -102,8 +102,10 @@ fn alpha_blends_use_straight_alpha_rounding() {
     let surface = renderer()
         .render_themed_with_images(&terminal, theme(), &[layer])
         .expect("render");
-    // (200*128 + 10*127 + 127)/255 = 105, etc.
-    assert_eq!(surface.pixel(0, 0), Some(Rgb8::new(105, 60, 40)));
+    // Straight alpha over a transparent default background keeps the source
+    // colour and stores 50% coverage; the compositor blends it over the scene.
+    assert_eq!(surface.pixel(0, 0), Some(Rgb8::new(200, 100, 50)));
+    assert_eq!(surface.rgba()[3], 128);
     assert_eq!(surface.pixel(1, 0), Some(background()));
     assert_eq!(surface.pixel(2, 0), Some(Rgb8::new(1, 2, 3)));
     assert_eq!(surface.pixel(3, 0), Some(background()));

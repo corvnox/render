@@ -5,7 +5,7 @@
 use corvnox_types::Rgb8;
 
 use crate::font::GlyphBitmap;
-use crate::surface::{Surface, blend};
+use crate::surface::{Surface, composite};
 
 /// Draws `glyph` natively into the cell span starting at `origin`.
 ///
@@ -114,43 +114,44 @@ fn draw(
             .coverage
             .get(row_start..row_start.saturating_add(row_remaining))
             .unwrap_or(&[]);
-        let Some(dest_row) = surface.row_mut(dest_y) else {
+        let Some((dest_row, rgba_row)) = surface.row_pair_mut(dest_y) else {
             continue;
         };
         let Some(dest_row) = dest_row.get_mut(dest_x_start..dest_x_end) else {
             continue;
         };
+        let Some(rgba_start) = dest_x_start.checked_mul(4) else {
+            continue;
+        };
+        let Some(rgba_end) = dest_x_end.checked_mul(4) else {
+            continue;
+        };
+        let Some(rgba_row) = rgba_row.get_mut(rgba_start..rgba_end) else {
+            continue;
+        };
         let source = source_row.get(gx_start as usize..).unwrap_or(&[]);
-        if bold {
-            // Each destination column takes max(current, left neighbour).
-            // Missing source bytes are transparent, so only the first column
-            // past a short row can still receive the previous column's ink.
-            let mut previous = if gx_start > 0 {
-                source_row.get(gx_start as usize - 1).copied().unwrap_or(0)
-            } else {
-                0
-            };
-            let paired = dest_row.len().min(source.len());
-            let (dest_paired, dest_rest) = dest_row.split_at_mut(paired);
-            for (pixel, &current) in dest_paired.iter_mut().zip(&source[..paired]) {
-                let alpha = current.max(previous);
-                previous = current;
-                if alpha != 0 {
-                    *pixel = blend(*pixel, color, alpha);
-                }
-            }
-            if let Some(pixel) = dest_rest.first_mut()
-                && previous != 0
-            {
-                *pixel = blend(*pixel, color, previous);
-            }
+        let mut previous = if bold && gx_start > 0 {
+            source_row.get(gx_start as usize - 1).copied().unwrap_or(0)
         } else {
-            let paired = dest_row.len().min(source.len());
-            for (pixel, &alpha) in dest_row.iter_mut().zip(&source[..paired]) {
-                if alpha != 0 {
-                    *pixel = blend(*pixel, color, alpha);
-                }
+            0
+        };
+        for (index, (pixel, rgba)) in dest_row
+            .iter_mut()
+            .zip(rgba_row.as_chunks_mut::<4>().0)
+            .enumerate()
+        {
+            let current = source.get(index).copied().unwrap_or(0);
+            let alpha = if bold {
+                let value = current.max(previous);
+                previous = current;
+                value
+            } else {
+                current
+            };
+            if alpha == 0 {
+                continue;
             }
+            composite(pixel, rgba, color, alpha);
         }
     }
 }

@@ -16,6 +16,7 @@ mod raster;
 mod renderer;
 #[cfg(feature = "kernel")]
 mod scroll;
+mod sprites;
 
 pub use images::ImageLayer;
 pub use renderer::SoftwareRenderer;

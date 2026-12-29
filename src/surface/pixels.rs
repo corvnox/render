@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Bounds-checked RGB pixel surface.
+//! Bounds-checked RGB pixel surface with parallel straight-alpha storage.
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -16,25 +16,37 @@ pub const MAX_SURFACE_DIMENSION: u32 = 16_384;
 /// Maximum number of pixels in a surface (64 Mi pixels, 192 MiB of RGB data).
 pub const MAX_SURFACE_PIXELS: usize = 64 * 1024 * 1024;
 
-/// Row-major RGB pixel buffer with explicit width and height.
+/// Row-major RGB pixel buffer with explicit width, height and alpha channel.
 ///
-/// `pixels` always has `width * height` entries in row-major order. Fields are
-/// private so the invariant cannot be broken from outside the crate.
+/// `pixels` always has `width * height` entries in row-major order and `rgba`
+/// always has `width * height * 4` packed straight-alpha entries mirroring
+/// them. Fields are private so the invariants cannot be broken externally.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Surface {
-    width: u32,
-    height: u32,
-    pixels: Vec<Rgb8>,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) pixels: Vec<Rgb8>,
+    pub(crate) rgba: Vec<u8>,
 }
 
 impl Surface {
-    /// Allocates a surface filled with `fill`, rejecting oversized dimensions.
+    /// Allocates a surface filled with `fill` at alpha 0, rejecting oversized
+    /// dimensions.
     pub fn new(width: u32, height: u32, fill: Rgb8) -> Result<Self, RenderError> {
         let count = checked_pixel_count(width, height)?;
+        let rgba_len = count.checked_mul(4).ok_or(RenderError::TooLarge)?;
+        let mut rgba = vec![0_u8; rgba_len];
+        for chunk in rgba.as_chunks_mut::<4>().0 {
+            let [red, green, blue, _] = chunk;
+            *red = fill.r;
+            *green = fill.g;
+            *blue = fill.b;
+        }
         Ok(Self {
             width,
             height,
             pixels: vec![fill; count],
+            rgba,
         })
     }
 
@@ -62,6 +74,12 @@ impl Surface {
         &self.pixels
     }
 
+    /// Returns packed row-major straight-alpha RGBA bytes (`width * height * 4`).
+    #[must_use]
+    pub fn rgba(&self) -> &[u8] {
+        &self.rgba
+    }
+
     /// Returns the pixel at `(x, y)`, or `None` when out of bounds.
     #[must_use]
     pub fn pixel(&self, x: u32, y: u32) -> Option<Rgb8> {
@@ -69,7 +87,7 @@ impl Surface {
         self.pixels.get(index).copied()
     }
 
-    /// Sets the pixel at `(x, y)`; returns `false` when out of bounds.
+    /// Sets the opaque pixel at `(x, y)`; returns `false` when out of bounds.
     pub fn set_pixel(&mut self, x: u32, y: u32, color: Rgb8) -> bool {
         let Some(index) = self.index(x, y) else {
             return false;
@@ -78,6 +96,21 @@ impl Surface {
             return false;
         };
         *slot = color;
+        let Some(base) = index.checked_mul(4) else {
+            return false;
+        };
+        let Some(end) = base.checked_add(4) else {
+            return false;
+        };
+        let Some(chunk) = self.rgba.get_mut(base..end) else {
+            return false;
+        };
+        if let [red, green, blue, alpha] = chunk {
+            *red = color.r;
+            *green = color.g;
+            *blue = color.b;
+            *alpha = u8::MAX;
+        }
         true
     }
 
@@ -93,34 +126,6 @@ impl Surface {
         Ok(output)
     }
 
-    pub(crate) fn fill_rect(&mut self, x: u32, y: u32, width: u32, height: u32, color: Rgb8) {
-        if width == 0 || height == 0 {
-            return;
-        }
-        for dy in 0..height {
-            let py = y.saturating_add(dy);
-            let Some(row) = self.row_mut(py) else {
-                continue;
-            };
-            let start = (x as usize).min(row.len());
-            let end = (x as usize).saturating_add(width as usize).min(row.len());
-            if start < end {
-                row[start..end].fill(color);
-            }
-        }
-    }
-
-    /// Returns one mutable row of pixels, or `None` when `y` is out of bounds.
-    pub(crate) fn row_mut(&mut self, y: u32) -> Option<&mut [Rgb8]> {
-        if y >= self.height {
-            return None;
-        }
-        let row = usize::try_from(y).ok()?;
-        let width = usize::try_from(self.width).ok()?;
-        let start = row.checked_mul(width)?;
-        self.pixels.get_mut(start..start.checked_add(width)?)
-    }
-
     fn index(&self, x: u32, y: u32) -> Option<usize> {
         if x >= self.width || y >= self.height {
             return None;
@@ -130,28 +135,6 @@ impl Surface {
         let width = usize::try_from(self.width).ok()?;
         row.checked_mul(width)?.checked_add(col)
     }
-}
-
-/// Blends `foreground` over `background` with 8-bit linear coverage.
-#[inline]
-pub(crate) fn blend(background: Rgb8, foreground: Rgb8, coverage: u8) -> Rgb8 {
-    if coverage == 0 {
-        return background;
-    }
-    if coverage == u8::MAX {
-        return foreground;
-    }
-    let alpha = u32::from(coverage);
-    let inverse = 255 - alpha;
-    let channel = |foreground: u8, background: u8| -> u8 {
-        let value = (u32::from(foreground) * alpha + u32::from(background) * inverse + 127) / 255;
-        u8::try_from(value).unwrap_or(background)
-    };
-    Rgb8::new(
-        channel(foreground.r, background.r),
-        channel(foreground.g, background.g),
-        channel(foreground.b, background.b),
-    )
 }
 
 pub(crate) fn checked_pixel_count(width: u32, height: u32) -> Result<usize, RenderError> {

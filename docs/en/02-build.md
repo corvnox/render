@@ -27,13 +27,15 @@
 
 ## Layout
 
-- `src/` follows RFMT: responsibility folders `frame/`, `surface/`, `font/`,
-  `style/`, `software/` plus `renderer.rs`; `mod.rs` files are wiring only;
-  source files stay under 200 lines.
-- `tests/` holds integration files: `surface_and_ppm.rs`, `frame_view.rs`, and
-  kernel-gated suites (`images.rs`, `render_contract.rs`, `render_cursor.rs`,
+- `src/` follows RFMT: responsibility folders `frame/`, `surface/` (including
+  `blend.rs`, `rows.rs`), `font/`, `style/`, `software/` (including dynamic
+  geometry under `sprites/`), plus `options.rs` and `renderer.rs`; `mod.rs`
+  files are wiring only; source files stay under 200 lines.
+- `tests/` holds integration files: `surface_and_ppm.rs`, `frame_view.rs`,
+  `alpha_channel.rs`, `render_sprites.rs`, `scroll_view.rs`, and kernel-gated
+  suites (`images.rs`, `render_contract.rs`, `render_cursor.rs`,
   `render_glyph_contract.rs`, `render_glyphs.rs`, `render_text.rs`,
-  `render_wide.rs`) marked `#![cfg(feature = "kernel")]`.
+  `render_wide.rs`, `scroll_render.rs`) marked `#![cfg(feature = "kernel")]`.
 - `docs/` holds bilingual EN/ES docs plus `docs/README.md`.
 
 ## Commands
@@ -70,8 +72,13 @@ object safety, too-large guard), dimensions and resize, terminal immutability,
 blank background and OSC 11, ASCII glyph pixels with a fixed snapshot hash,
 SGR/OSC colors, reverse/hidden/dim/bold/underline/strike, wide CJK fallback and
 continuation backgrounds, non-ASCII replacement glyphs, glyph sources, image
-overlays, and cursor visibility, position, and styles. Tests use deterministic
-input and no clocks, filesystem, or network.
+overlays, and cursor visibility, position, and styles. `alpha_channel.rs`
+covers packed `Surface::rgba()` storage, transparent default backgrounds,
+opaque explicit/reverse/cursor pixels, and coverage-alpha glyphs.
+`render_sprites.rs` covers `RenderOptions` defaults/accessors, cell-sized box
+drawing/block/braille geometry, edge connectivity at multiple cell sizes, and
+fallback to `GlyphSource`/bitmap when options are disabled. Tests use
+deterministic input and no clocks, filesystem, or network.
 
 ## License headers
 

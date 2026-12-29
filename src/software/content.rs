@@ -5,6 +5,8 @@
 use crate::font::{self, GlyphMetrics, GlyphSource};
 use crate::frame::{CellExtent, FrameView, viewport_cell};
 use crate::metrics::CellMetrics;
+use crate::options::RenderOptions;
+use crate::software::sprites::{self, SpriteRequest};
 use crate::software::{coverage, decoration, raster};
 use crate::style::{self, CellStyle, Theme};
 use crate::surface::Surface;
@@ -15,6 +17,7 @@ pub(crate) fn paint<V: FrameView + ?Sized>(
     view: &V,
     metrics: CellMetrics,
     theme: Theme,
+    options: RenderOptions,
 ) {
     for_each_cell(
         surface,
@@ -22,6 +25,18 @@ pub(crate) fn paint<V: FrameView + ?Sized>(
         metrics,
         theme,
         |surface, text, origin, span, style| {
+            let request = SpriteRequest {
+                origin,
+                width: metrics.cell_width(),
+                height: metrics.cell_height(),
+                text,
+                color: style.fg,
+                bold: style.bold,
+                options,
+            };
+            if sprites::draw(surface, request) {
+                return;
+            }
             let glyph = font::glyph_for(text);
             raster::draw_glyph(surface, origin, span.0, span.1, glyph, style.fg, style.bold);
         },
@@ -37,27 +52,45 @@ pub(crate) fn paint_with_source<V: FrameView + ?Sized, G: GlyphSource + ?Sized>(
     theme: Theme,
     glyph_metrics: GlyphMetrics,
     source: &mut G,
+    options: RenderOptions,
 ) {
     for_each_cell(
         surface,
         view,
         metrics,
         theme,
-        |surface, text, origin, span, style| match source.glyph_for(text) {
-            Some(glyph) => coverage::draw_glyph_overhang(
-                surface,
+        |surface, text, origin, span, style| {
+            let request = || SpriteRequest {
                 origin,
-                span,
-                glyph_metrics.baseline,
-                &glyph,
-                style.fg,
-                style.bold,
-            ),
-            None => {
-                let fallback = font::glyph_for(text);
-                raster::draw_glyph(
-                    surface, origin, span.0, span.1, fallback, style.fg, style.bold,
-                );
+                width: metrics.cell_width(),
+                height: metrics.cell_height(),
+                text,
+                color: style.fg,
+                bold: style.bold,
+                options,
+            };
+            if !options.prefer_font && sprites::draw(surface, request()) {
+                return;
+            }
+            match source.glyph_for(text) {
+                Some(glyph) => coverage::draw_glyph_overhang(
+                    surface,
+                    origin,
+                    span,
+                    glyph_metrics.baseline,
+                    &glyph,
+                    style.fg,
+                    style.bold,
+                ),
+                None => {
+                    if sprites::draw(surface, request()) {
+                        return;
+                    }
+                    let fallback = font::glyph_for(text);
+                    raster::draw_glyph(
+                        surface, origin, span.0, span.1, fallback, style.fg, style.bold,
+                    );
+                }
             }
         },
     );
