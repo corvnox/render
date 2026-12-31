@@ -3,7 +3,7 @@
 //! Renderer configuration and accessors.
 
 use crate::metrics::CellMetrics;
-use crate::options::RenderOptions;
+use crate::options::{CursorBlink, RenderOptions};
 
 /// Renders a read-only frame view into an RGB surface.
 ///
@@ -33,6 +33,7 @@ impl SoftwareRenderer {
                 box_drawing: true,
                 block_elements: true,
                 braille: true,
+                cursor_blink: CursorBlink::Compress,
             },
         }
     }

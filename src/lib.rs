@@ -35,7 +35,7 @@ pub use font::{GlyphBitmap, GlyphMetrics, GlyphSource};
 pub use frame::KernelView;
 pub use frame::{CellExtent, CellView, CursorView, FrameView};
 pub use metrics::CellMetrics;
-pub use options::RenderOptions;
+pub use options::{CursorBlink, RenderOptions};
 pub use renderer::Renderer;
 pub use software::ImageLayer;
 pub use software::SoftwareRenderer;

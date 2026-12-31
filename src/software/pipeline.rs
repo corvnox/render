@@ -17,6 +17,7 @@ pub(crate) fn render<V: FrameView + ?Sized>(
     theme: Theme,
     images: &[ImageLayer<'_>],
     options: RenderOptions,
+    cursor_phase: f32,
 ) -> Result<Surface, RenderError> {
     let (width, height) = dimensions(view, metrics)?;
     let background_color = theme.background_or(view.default_bg());
@@ -24,10 +25,11 @@ pub(crate) fn render<V: FrameView + ?Sized>(
     background::paint(&mut surface, view, metrics, theme);
     images::paint(&mut surface, images);
     content::paint(&mut surface, view, metrics, theme, options);
-    cursor::paint(&mut surface, view, metrics, theme);
+    cursor::paint(&mut surface, view, metrics, theme, options, cursor_phase);
     Ok(surface)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn render_with_glyphs<V: FrameView + ?Sized, G: GlyphSource + ?Sized>(
     view: &V,
     metrics: CellMetrics,
@@ -36,6 +38,7 @@ pub(crate) fn render_with_glyphs<V: FrameView + ?Sized, G: GlyphSource + ?Sized>
     glyphs: &mut G,
     images: &[ImageLayer<'_>],
     options: RenderOptions,
+    cursor_phase: f32,
 ) -> Result<Surface, RenderError> {
     let (width, height) = dimensions(view, metrics)?;
     let background_color = theme.background_or(view.default_bg());
@@ -51,7 +54,7 @@ pub(crate) fn render_with_glyphs<V: FrameView + ?Sized, G: GlyphSource + ?Sized>
         glyphs,
         options,
     );
-    cursor::paint(&mut surface, view, metrics, theme);
+    cursor::paint(&mut surface, view, metrics, theme, options, cursor_phase);
     Ok(surface)
 }
 

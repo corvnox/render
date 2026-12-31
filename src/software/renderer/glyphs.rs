@@ -46,6 +46,34 @@ impl SoftwareRenderer {
             glyphs,
             images,
             self.options(),
+            0.0,
+        )
+    }
+
+    /// Renders `view` with glyphs and a cursor blink phase in `0.0..1.0`.
+    pub fn render_frame_with_glyphs_animated<V: FrameView + ?Sized, G: GlyphSource + ?Sized>(
+        &self,
+        view: &V,
+        theme: Theme,
+        glyphs: &mut G,
+        images: &[ImageLayer<'_>],
+        cursor_phase: f32,
+    ) -> Result<Surface, RenderError> {
+        let glyph_metrics = glyphs.metrics();
+        let metrics = CellMetrics::new(
+            glyph_metrics.cell_width,
+            glyph_metrics.cell_height,
+            self.metrics().padding(),
+        )?;
+        pipeline::render_with_glyphs(
+            view,
+            metrics,
+            theme,
+            glyph_metrics,
+            glyphs,
+            images,
+            self.options(),
+            cursor_phase,
         )
     }
 }

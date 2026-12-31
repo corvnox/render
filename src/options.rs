@@ -1,8 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Pure render feature options for geometric Unicode sprites.
+//! Pure render feature options for geometric Unicode sprites and cursor motion.
 
-/// Selects which built-in geometric glyph ranges are drawn as dynamic sprites.
+/// Cursor blink presentation style.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum CursorBlink {
+    /// Smooth compression/expansion pulse inside the cursor cell (default).
+    #[default]
+    Compress,
+    /// Classic on/off blink.
+    Blink,
+    /// No animation; always full size.
+    Steady,
+    /// Inverse smooth pulse: expands from small to full.
+    Expand,
+}
+
+/// Selects which built-in geometric glyph ranges are drawn as dynamic sprites
+/// and how the cursor blinks.
 ///
 /// By default (`prefer_font = false`) enabled ranges are drawn as compact
 /// cell-exact geometry even when a system [`GlyphSource`](crate::GlyphSource)
@@ -20,6 +35,8 @@ pub struct RenderOptions {
     pub block_elements: bool,
     /// Draw braille patterns (`U+2800..=U+28FF`) as geometry.
     pub braille: bool,
+    /// Cursor blink animation style.
+    pub cursor_blink: CursorBlink,
 }
 
 impl Default for RenderOptions {
@@ -29,6 +46,7 @@ impl Default for RenderOptions {
             box_drawing: true,
             block_elements: true,
             braille: true,
+            cursor_blink: CursorBlink::Compress,
         }
     }
 }
