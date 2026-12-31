@@ -18,7 +18,7 @@ impl Renderer for SoftwareRenderer {
         theme: Theme,
         images: &[ImageLayer<'_>],
     ) -> Result<Surface, RenderError> {
-        pipeline::render(view, self.metrics(), theme, images, self.options())
+        pipeline::render(view, self.metrics(), theme, images, self.options(), 0.0)
     }
 
     fn render_frame_with_glyphs(
@@ -42,6 +42,7 @@ impl Renderer for SoftwareRenderer {
             glyphs,
             images,
             self.options(),
+            0.0,
         )
     }
 }

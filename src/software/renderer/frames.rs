@@ -35,6 +35,24 @@ impl SoftwareRenderer {
         theme: Theme,
         images: &[ImageLayer<'_>],
     ) -> Result<Surface, RenderError> {
-        pipeline::render(view, self.metrics(), theme, images, self.options())
+        pipeline::render(view, self.metrics(), theme, images, self.options(), 0.0)
+    }
+
+    /// Renders `view` with a cursor blink phase in `0.0..1.0`.
+    pub fn render_frame_animated<V: FrameView + ?Sized>(
+        &self,
+        view: &V,
+        theme: Theme,
+        images: &[ImageLayer<'_>],
+        cursor_phase: f32,
+    ) -> Result<Surface, RenderError> {
+        pipeline::render(
+            view,
+            self.metrics(),
+            theme,
+            images,
+            self.options(),
+            cursor_phase,
+        )
     }
 }

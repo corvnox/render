@@ -18,6 +18,7 @@ fn disabled_options_use_glyph_source_or_fallback() {
         box_drawing: false,
         block_elements: false,
         braille: false,
+        cursor_blink: corvnox_render::CursorBlink::Steady,
     };
 
     let enabled = SoftwareRenderer::new(metrics)
