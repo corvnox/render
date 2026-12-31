@@ -23,8 +23,56 @@ corvnox-types = { git = "https://github.com/corvnox/libs", package = "corvnox-ty
 
 [[example]]
 name = "bench_glyphs"
-path = "examples/bench_glyphs.rs"
+path = "examples/bench_glyphs/main.rs"
 required-features = ["kernel"]
+
+[[test]]
+name = "alpha_channel"
+path = "tests/alpha_channel/mod.rs"
+
+[[test]]
+name = "frame_view"
+path = "tests/frame_view/mod.rs"
+
+[[test]]
+name = "images"
+path = "tests/images/mod.rs"
+
+[[test]]
+name = "render_contract"
+path = "tests/render_contract/mod.rs"
+
+[[test]]
+name = "render_glyph_contract"
+path = "tests/render_glyph_contract/mod.rs"
+
+[[test]]
+name = "render_glyphs"
+path = "tests/render_glyphs/mod.rs"
+
+[[test]]
+name = "render_sprites"
+path = "tests/render_sprites/mod.rs"
+
+[[test]]
+name = "render_text"
+path = "tests/render_text/mod.rs"
+
+[[test]]
+name = "render_wide"
+path = "tests/render_wide/mod.rs"
+
+[[test]]
+name = "scroll_render"
+path = "tests/scroll_render/mod.rs"
+
+[[test]]
+name = "scroll_view"
+path = "tests/scroll_view/mod.rs"
+
+[[test]]
+name = "surface_and_ppm"
+path = "tests/surface_and_ppm/mod.rs"
 
 [patch."https://github.com/corvnox/kernel"]
 corvnox-kernel = { path = "../kernel" }
